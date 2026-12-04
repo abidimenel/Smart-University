@@ -334,3 +334,26 @@ class SeanceCalendarRead(BaseModel):
             salle_nom=s.salle.nom,
             periode_id=s.periode_id,
         )
+
+
+# --- Sprint 5: Manual Scheduling ---
+
+class SeanceIn(BaseModel):
+    besoin_id: int | None = None
+    matiere_id: int
+    enseignant_id: int
+    groupe_id: int
+    salle_id: int
+    periode_id: int | None = None
+    jour: Literal["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"]
+    heure_debut: str = Field(pattern=r"^\d{2}:\d{2}$")
+    heure_fin: str = Field(pattern=r"^\d{2}:\d{2}$")
+    type_seance: Literal["cours", "TD", "TP", "laboratoire"] | None = None
+    statut: Literal["brouillon", "valide", "publie"] = "valide"
+
+    @field_validator("heure_fin")
+    @classmethod
+    def check_hours(cls, v, info):
+        if "heure_debut" in info.data and v <= info.data["heure_debut"]:
+            raise ValueError("heure_fin doit être après heure_debut")
+        return v

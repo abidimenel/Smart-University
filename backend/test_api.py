@@ -77,6 +77,47 @@ with TestClient(app) as client:
     assert bes["seances_par_semaine"] == 2 and con["type"] == "dure"
     assert client.get("/api/planning/calendar", headers=admin_hdr).status_code == 200
 
+    # 11. Sprint 5: Manual scheduling + overlap (409) + room capacity/type (400)
+    assert client.post("/api/planning/seances", headers=admin_hdr, json={
+        "matiere_id": m["id"], "enseignant_id": ens["id"], "groupe_id": g["id"], "salle_id": sal["id"],
+        "jour": "Lundi", "heure_debut": "08:00", "heure_fin": "09:30",
+    }).status_code == 400  # group effectif 30 > salle capacite 25
+
+    sal_big = client.post("/api/resources/salles", headers=admin_hdr, json={
+        "nom": "Amphi A", "capacite": 100, "type": "cours", "etage": "RDC", "batiment_id": bat["id"],
+    }).json()
+    assert client.post("/api/planning/seances", headers=admin_hdr, json={
+        "matiere_id": m["id"], "enseignant_id": ens["id"], "groupe_id": g["id"], "salle_id": sal_big["id"],
+        "jour": "Lundi", "heure_debut": "08:00", "heure_fin": "09:30", "type_seance": "TP",
+    }).status_code == 400  # type mismatch: salle is 'cours', requested 'TP'
+
+    sc = client.post("/api/planning/seances", headers=admin_hdr, json={
+        "matiere_id": m["id"], "enseignant_id": ens["id"], "groupe_id": g["id"], "salle_id": sal_big["id"],
+        "jour": "Lundi", "heure_debut": "08:00", "heure_fin": "09:30", "type_seance": "cours",
+    }).json()
+    conflict_r = client.post("/api/planning/seances", headers=admin_hdr, json={
+        "matiere_id": m["id"], "enseignant_id": ens["id"], "groupe_id": g["id"], "salle_id": sal_big["id"],
+        "jour": "Lundi", "heure_debut": "08:30", "heure_fin": "10:00",
+    })
+    assert conflict_r.status_code == 409 and len(conflict_r.json()["detail"]["suggestions"]) > 0  # US-18
+
+    moved = client.put(f"/api/planning/seances/{sc['id']}", headers=admin_hdr, json={
+        "matiere_id": m["id"], "enseignant_id": ens["id"], "groupe_id": g["id"], "salle_id": sal_big["id"],
+        "jour": "Mardi", "heure_debut": "10:00", "heure_fin": "11:30",
+    })
+    assert moved.status_code == 200 and moved.json()["jour"] == "Mardi"
+    assert client.delete(f"/api/planning/seances/{sc['id']}", headers=admin_hdr).status_code == 204
+
+    # 12. Sprint 6: Drafts (US-19) & Solver preview (US-20)
+    dr = client.post("/api/planning/seances", headers=admin_hdr, json={
+        "matiere_id": m["id"], "enseignant_id": ens["id"], "groupe_id": g["id"], "salle_id": sal_big["id"],
+        "jour": "Mercredi", "heure_debut": "08:00", "heure_fin": "09:30", "statut": "brouillon",
+    }).json()
+    assert dr["statut"] == "brouillon"
+    assert client.delete("/api/planning/seances/drafts", headers=admin_hdr).json()["cancelled"] >= 1
+    preview = client.get("/api/planning/solver-preview", headers=admin_hdr, params={"periode_id": p["id"]})
+    assert preview.status_code == 200 and len(preview.json()["needs"]) >= 1
+
     # Cleanup
     client.delete(f"/api/planning/contraintes/{con['id']}", headers=admin_hdr)
     client.delete(f"/api/planning/besoins/{bes['id']}", headers=admin_hdr)
@@ -87,4 +128,4 @@ with TestClient(app) as client:
     client.delete(f"/api/academic/departements/{d['id']}", headers=admin_hdr)
     assert client.delete(f"/api/users/{stu_id}", headers=admin_hdr).status_code == 204
 
-print("All Sprint 1, 2, 3 & 4 backend checks passed!")
+print("All Sprint 1-6 backend checks passed!")
