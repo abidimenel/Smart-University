@@ -1,0 +1,57 @@
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { AuthProvider, useAuth } from "./auth";
+import Layout from "./Layout";
+import LoginPage from "./LoginPage";
+import DashboardPage from "./DashboardPage";
+import UsersPage from "./UsersPage";
+import AcademicPage from "./AcademicPage";
+
+/** Redirects to /login if not authenticated. Renders <Layout /> (which has <Outlet />) otherwise. */
+function RequireAuth() {
+  const { user } = useAuth();
+  return user ? <Layout /> : <Navigate to="/login" />;
+}
+
+/** Passes through if user is admin, otherwise redirects home. */
+function RequireAdmin() {
+  const { user } = useAuth();
+  return user?.role === "admin" ? <Outlet /> : <Navigate to="/" />;
+}
+
+/** Passes through if user is admin or responsable, otherwise redirects home. */
+function RequireStaff() {
+  const { user } = useAuth();
+  return user && ["admin", "responsable"].includes(user.role) ? <Outlet /> : <Navigate to="/" />;
+}
+
+function AppRoutes() {
+  const { user } = useAuth();
+  return (
+    <Routes>
+      <Route
+        path="/login"
+        element={user ? <Navigate to="/" /> : <LoginPage />}
+      />
+      <Route element={<RequireAuth />}>
+        <Route index element={<DashboardPage />} />
+        <Route element={<RequireStaff />}>
+          <Route path="academic" element={<AcademicPage />} />
+        </Route>
+        <Route element={<RequireAdmin />}>
+          <Route path="users" element={<UsersPage />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}
