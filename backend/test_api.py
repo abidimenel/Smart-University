@@ -57,10 +57,34 @@ with TestClient(app) as client:
     c = client.post("/api/academic/creneaux", headers=admin_hdr, json={"libelle": "S1", "heure_debut": "08:00", "heure_fin": "09:30", "periode_id": p["id"]}).json()
     assert c["heure_debut"] == "08:00"
 
+    # 9. Sprint 3: Resources (Teacher, Building, Room, Maintenance, Availability)
+    ens = client.post("/api/resources/enseignants", headers=admin_hdr, json={"nom": "Gharbi", "prenom": "Afef", "grade": "Professeur", "matiere_ids": [m["id"]]}).json()
+    assert ens["matiere_ids"] == [m["id"]]
+    bat = client.post("/api/resources/batiments", headers=admin_hdr, json={"code": "TEST_B1", "nom": "Bloc A"}).json()
+    sal = client.post("/api/resources/salles", headers=admin_hdr, json={"nom": "Labo 1", "capacite": 25, "type": "TP", "etage": "1", "batiment_id": bat["id"]}).json()
+    ind = client.post("/api/resources/indisponibilites", headers=admin_hdr, json={"salle_id": sal["id"], "date_debut": "2026-10-01", "date_fin": "2026-10-03", "motif": "Travaux"}).json()
+    dis = client.post("/api/resources/disponibilites", headers=admin_hdr, json={"enseignant_id": ens["id"], "jour": "Lundi", "heure_debut": "08:00", "heure_fin": "12:00", "type": "preference"}).json()
+    assert ind["motif"] == "Travaux" and dis["type"] == "preference"
+
+    # 10. Sprint 4: Needs, Constraints & Calendar
+    bes = client.post("/api/planning/besoins", headers=admin_hdr, json={
+        "matiere_id": m["id"], "enseignant_id": ens["id"], "groupe_id": g["id"], "periode_id": p["id"],
+        "type_seance": "TP", "duree_minutes": 90, "seances_par_semaine": 2, "type_salle_requis": "TP",
+    }).json()
+    con = client.post("/api/planning/contraintes", headers=admin_hdr, json={
+        "nom": "Pas de cours samedi après-midi", "type": "dure", "categorie": "horaire", "periode_id": p["id"],
+    }).json()
+    assert bes["seances_par_semaine"] == 2 and con["type"] == "dure"
+    assert client.get("/api/planning/calendar", headers=admin_hdr).status_code == 200
+
     # Cleanup
+    client.delete(f"/api/planning/contraintes/{con['id']}", headers=admin_hdr)
+    client.delete(f"/api/planning/besoins/{bes['id']}", headers=admin_hdr)
+    client.delete(f"/api/resources/batiments/{bat['id']}", headers=admin_hdr)
+    client.delete(f"/api/resources/enseignants/{ens['id']}", headers=admin_hdr)
     client.delete(f"/api/academic/periodes/{p['id']}", headers=admin_hdr)
     client.delete(f"/api/academic/matieres/{m['id']}", headers=admin_hdr)
     client.delete(f"/api/academic/departements/{d['id']}", headers=admin_hdr)
     assert client.delete(f"/api/users/{stu_id}", headers=admin_hdr).status_code == 204
 
-print("All Sprint 1 & 2 backend checks passed!")
+print("All Sprint 1, 2, 3 & 4 backend checks passed!")

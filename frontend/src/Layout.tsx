@@ -3,7 +3,10 @@ import { useAuth } from "./auth";
 
 const NAV_LINKS = [
   { to: "/", label: "📊 Accueil", roles: ["admin", "responsable", "enseignant", "etudiant"] },
+  { to: "/calendar", label: "📅 Emploi du temps", roles: ["admin", "responsable", "enseignant", "etudiant"] },
   { to: "/academic", label: "🏛️ Structure", roles: ["admin", "responsable"] },
+  { to: "/resources", label: "🏫 Ressources", roles: ["admin", "responsable", "enseignant"] },
+  { to: "/needs", label: "📋 Besoins", roles: ["admin", "responsable"] },
   { to: "/users", label: "👥 Comptes", roles: ["admin"] },
 ];
 

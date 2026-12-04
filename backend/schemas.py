@@ -170,3 +170,167 @@ class CreneauIn(BaseModel):
 class CreneauRead(CreneauIn):
     id: int
     model_config = ConfigDict(from_attributes=True)
+
+
+# --- Sprint 3: Resources ---
+
+class EnseignantIn(BaseModel):
+    nom: str = Field(min_length=2, max_length=80)
+    prenom: str = Field(min_length=2, max_length=80)
+    email: EmailStr | None = None
+    grade: str = Field(min_length=2, max_length=80, default="Enseignant")
+    user_id: int | None = None
+    matiere_ids: list[int] = []
+
+
+class EnseignantRead(BaseModel):
+    id: int
+    nom: str
+    prenom: str
+    email: str | None
+    grade: str
+    user_id: int | None
+    matiere_ids: list[int] = []
+    model_config = ConfigDict(from_attributes=True)
+
+    @classmethod
+    def from_orm_with_matieres(cls, e):
+        return cls(
+            id=e.id,
+            nom=e.nom,
+            prenom=e.prenom,
+            email=e.email,
+            grade=e.grade,
+            user_id=e.user_id,
+            matiere_ids=[m.id for m in e.matieres],
+        )
+
+
+class BatimentIn(BaseModel):
+    code: str = Field(min_length=1, max_length=20)
+    nom: str = Field(min_length=2, max_length=120)
+
+
+class BatimentRead(BatimentIn):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SalleIn(BaseModel):
+    nom: str = Field(min_length=1, max_length=80)
+    capacite: int = Field(gt=0)
+    type: Literal["cours", "TD", "TP", "laboratoire"] = "cours"
+    etage: str = Field(min_length=1, max_length=20, default="RDC")
+    batiment_id: int
+
+
+class SalleRead(SalleIn):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+class IndispoSalleIn(BaseModel):
+    salle_id: int
+    date_debut: date
+    date_fin: date
+    motif: str = Field(min_length=2, max_length=150, default="Maintenance")
+
+    @field_validator("date_fin")
+    @classmethod
+    def check_dates(cls, v, info):
+        if "date_debut" in info.data and v < info.data["date_debut"]:
+            raise ValueError("date_fin doit être >= date_debut")
+        return v
+
+
+class IndispoSalleRead(IndispoSalleIn):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DispoEnseignantIn(BaseModel):
+    enseignant_id: int
+    jour: Literal["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"]
+    heure_debut: str = Field(pattern=r"^\d{2}:\d{2}$")
+    heure_fin: str = Field(pattern=r"^\d{2}:\d{2}$")
+    type: Literal["disponible", "indisponible", "preference"] = "disponible"
+
+    @field_validator("heure_fin")
+    @classmethod
+    def check_hours(cls, v, info):
+        if "heure_debut" in info.data and v <= info.data["heure_debut"]:
+            raise ValueError("heure_fin doit être après heure_debut")
+        return v
+
+
+class DispoEnseignantRead(DispoEnseignantIn):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --- Sprint 4: Course Needs, Constraints & Calendar ---
+
+class BesoinCoursIn(BaseModel):
+    matiere_id: int
+    enseignant_id: int
+    groupe_id: int
+    periode_id: int
+    type_seance: Literal["cours", "TD", "TP", "laboratoire"] = "cours"
+    duree_minutes: int = Field(gt=0, default=90)
+    seances_par_semaine: int = Field(gt=0, default=1)
+    type_salle_requis: Literal["cours", "TD", "TP", "laboratoire"] = "cours"
+
+
+class BesoinCoursRead(BesoinCoursIn):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ContrainteIn(BaseModel):
+    nom: str = Field(min_length=2, max_length=120)
+    type: Literal["dure", "souple"] = "dure"
+    categorie: Literal["enseignant", "salle", "groupe", "horaire"] = "horaire"
+    description: str = ""
+    actif: bool = True
+    periode_id: int | None = None
+
+
+class ContrainteRead(ContrainteIn):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SeanceCalendarRead(BaseModel):
+    id: int
+    jour: str
+    heure_debut: str
+    heure_fin: str
+    statut: str
+    matiere_id: int
+    matiere_nom: str
+    enseignant_id: int
+    enseignant_nom: str
+    groupe_id: int
+    groupe_nom: str
+    salle_id: int
+    salle_nom: str
+    periode_id: int | None
+
+    @classmethod
+    def from_orm_enriched(cls, s):
+        return cls(
+            id=s.id,
+            jour=s.jour,
+            heure_debut=s.heure_debut,
+            heure_fin=s.heure_fin,
+            statut=s.statut,
+            matiere_id=s.matiere_id,
+            matiere_nom=s.matiere.nom,
+            enseignant_id=s.enseignant_id,
+            enseignant_nom=f"{s.enseignant.prenom} {s.enseignant.nom}",
+            groupe_id=s.groupe_id,
+            groupe_nom=s.groupe.nom,
+            salle_id=s.salle_id,
+            salle_nom=s.salle.nom,
+            periode_id=s.periode_id,
+        )

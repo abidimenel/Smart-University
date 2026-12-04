@@ -10,6 +10,8 @@ from models import User
 from routes_auth import router as auth_router
 from routes_users import router as users_router
 from routes_academic import router as academic_router
+from routes_resources import router as resources_router
+from routes_planning import router as planning_router
 
 
 @asynccontextmanager
@@ -43,3 +45,5 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(academic_router)
+app.include_router(resources_router)
+app.include_router(planning_router)

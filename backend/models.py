@@ -112,3 +112,115 @@ class CreneauHoraire(Base):
     heure_debut = Column(String(5), nullable=False)  # "08:00"
     heure_fin = Column(String(5), nullable=False)    # "09:30"
     periode_id = Column(Integer, ForeignKey("periodes_academiques.id", ondelete="CASCADE"), nullable=False)
+
+
+# --- Sprint 3: Resources (Teachers, Buildings, Rooms, Availabilities) ---
+
+enseignant_matiere = Table(
+    "enseignant_matiere",
+    Base.metadata,
+    Column("enseignant_id", Integer, ForeignKey("enseignants.id", ondelete="CASCADE"), primary_key=True),
+    Column("matiere_id", Integer, ForeignKey("matieres.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class Enseignant(Base):
+    __tablename__ = "enseignants"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nom = Column(String(80), nullable=False)
+    prenom = Column(String(80), nullable=False)
+    email = Column(String(255), unique=True, nullable=True)
+    grade = Column(String(80), nullable=False, default="Enseignant")
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+    matieres = relationship("Matiere", secondary=enseignant_matiere, lazy="selectin")
+
+
+class Batiment(Base):
+    __tablename__ = "batiments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    code = Column(String(20), unique=True, nullable=False)
+    nom = Column(String(120), nullable=False)
+
+
+class Salle(Base):
+    __tablename__ = "salles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nom = Column(String(80), nullable=False)
+    capacite = Column(Integer, nullable=False)
+    type = Column(String(20), nullable=False, default="cours")  # cours | TD | TP | laboratoire
+    etage = Column(String(20), nullable=False, default="RDC")
+    batiment_id = Column(Integer, ForeignKey("batiments.id", ondelete="CASCADE"), nullable=False)
+
+
+class IndisponibiliteSalle(Base):
+    __tablename__ = "indisponibilites_salles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    salle_id = Column(Integer, ForeignKey("salles.id", ondelete="CASCADE"), nullable=False)
+    date_debut = Column(Date, nullable=False)
+    date_fin = Column(Date, nullable=False)
+    motif = Column(String(150), nullable=False, default="Maintenance")
+
+
+class DisponibiliteEnseignant(Base):
+    __tablename__ = "disponibilites_enseignants"
+
+    id = Column(Integer, primary_key=True, index=True)
+    enseignant_id = Column(Integer, ForeignKey("enseignants.id", ondelete="CASCADE"), nullable=False)
+    jour = Column(String(15), nullable=False)       # Lundi..Samedi
+    heure_debut = Column(String(5), nullable=False)  # "08:00"
+    heure_fin = Column(String(5), nullable=False)    # "12:00"
+    type = Column(String(20), nullable=False, default="disponible")  # disponible | indisponible | preference
+
+
+# --- Sprint 4: Course Needs, Constraints & Timetable Sessions ---
+
+class BesoinCours(Base):
+    __tablename__ = "besoins_cours"
+
+    id = Column(Integer, primary_key=True, index=True)
+    matiere_id = Column(Integer, ForeignKey("matieres.id", ondelete="CASCADE"), nullable=False)
+    enseignant_id = Column(Integer, ForeignKey("enseignants.id", ondelete="CASCADE"), nullable=False)
+    groupe_id = Column(Integer, ForeignKey("groupes.id", ondelete="CASCADE"), nullable=False)
+    periode_id = Column(Integer, ForeignKey("periodes_academiques.id", ondelete="CASCADE"), nullable=False)
+    type_seance = Column(String(20), nullable=False, default="cours")  # cours | TD | TP | laboratoire
+    duree_minutes = Column(Integer, nullable=False, default=90)
+    seances_par_semaine = Column(Integer, nullable=False, default=1)
+    type_salle_requis = Column(String(20), nullable=False, default="cours")
+
+
+class Contrainte(Base):
+    __tablename__ = "contraintes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nom = Column(String(120), nullable=False)
+    type = Column(String(15), nullable=False, default="dure")  # dure | souple
+    categorie = Column(String(30), nullable=False, default="horaire")  # enseignant | salle | groupe | horaire
+    description = Column(String(255), nullable=False, default="")
+    actif = Column(Boolean, nullable=False, default=True)
+    periode_id = Column(Integer, ForeignKey("periodes_academiques.id", ondelete="SET NULL"), nullable=True)
+
+
+class Seance(Base):
+    __tablename__ = "seances"
+
+    id = Column(Integer, primary_key=True, index=True)
+    besoin_id = Column(Integer, ForeignKey("besoins_cours.id", ondelete="SET NULL"), nullable=True)
+    matiere_id = Column(Integer, ForeignKey("matieres.id", ondelete="CASCADE"), nullable=False)
+    enseignant_id = Column(Integer, ForeignKey("enseignants.id", ondelete="CASCADE"), nullable=False)
+    groupe_id = Column(Integer, ForeignKey("groupes.id", ondelete="CASCADE"), nullable=False)
+    salle_id = Column(Integer, ForeignKey("salles.id", ondelete="CASCADE"), nullable=False)
+    periode_id = Column(Integer, ForeignKey("periodes_academiques.id", ondelete="SET NULL"), nullable=True)
+    jour = Column(String(15), nullable=False)       # Lundi..Samedi
+    heure_debut = Column(String(5), nullable=False)  # "08:00"
+    heure_fin = Column(String(5), nullable=False)    # "09:30"
+    statut = Column(String(20), nullable=False, default="valide")  # brouillon | valide | publie
+
+    matiere = relationship("Matiere", lazy="joined")
+    enseignant = relationship("Enseignant", lazy="joined")
+    groupe = relationship("Groupe", lazy="joined")
+    salle = relationship("Salle", lazy="joined")

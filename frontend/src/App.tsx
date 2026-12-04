@@ -5,6 +5,9 @@ import LoginPage from "./LoginPage";
 import DashboardPage from "./DashboardPage";
 import UsersPage from "./UsersPage";
 import AcademicPage from "./AcademicPage";
+import ResourcesPage from "./ResourcesPage";
+import NeedsPage from "./NeedsPage";
+import CalendarPage from "./CalendarPage";
 
 /** Redirects to /login if not authenticated. Renders <Layout /> (which has <Outlet />) otherwise. */
 function RequireAuth() {
@@ -24,6 +27,16 @@ function RequireStaff() {
   return user && ["admin", "responsable"].includes(user.role) ? <Outlet /> : <Navigate to="/" />;
 }
 
+/** Passes through if user is admin, responsable, or enseignant. */
+function RequireTeacherOrStaff() {
+  const { user } = useAuth();
+  return user && ["admin", "responsable", "enseignant"].includes(user.role) ? (
+    <Outlet />
+  ) : (
+    <Navigate to="/" />
+  );
+}
+
 function AppRoutes() {
   const { user } = useAuth();
   return (
@@ -34,8 +47,13 @@ function AppRoutes() {
       />
       <Route element={<RequireAuth />}>
         <Route index element={<DashboardPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
         <Route element={<RequireStaff />}>
           <Route path="academic" element={<AcademicPage />} />
+          <Route path="needs" element={<NeedsPage />} />
+        </Route>
+        <Route element={<RequireTeacherOrStaff />}>
+          <Route path="resources" element={<ResourcesPage />} />
         </Route>
         <Route element={<RequireAdmin />}>
           <Route path="users" element={<UsersPage />} />

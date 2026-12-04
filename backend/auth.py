@@ -75,3 +75,4 @@ class RoleChecker:
 
 require_admin = RoleChecker(["admin"])
 require_staff = RoleChecker(["admin", "responsable"])
+require_teacher_or_staff = RoleChecker(["admin", "responsable", "enseignant"])
