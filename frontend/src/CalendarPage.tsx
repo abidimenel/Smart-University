@@ -55,7 +55,7 @@ export default function CalendarPage() {
 
   const [seances, setSeances] = useState<SeanceItem[]>([]);
   const [slots, setSlots] = useState(DEFAULT_SLOTS);
-  const [filterType, setFilterType] = useState<"" | "groupe" | "enseignant" | "salle">("");
+  const [filterType, setFilterType] = useState<"" | "groupe" | "enseignant" | "salle" | "matiere" | "departement">("");
   const [filterId, setFilterId] = useState("");
   const [periodeId, setPeriodeId] = useState("");
   const [draftMode, setDraftMode] = useState(false);
@@ -65,7 +65,17 @@ export default function CalendarPage() {
     salles: any[];
     matieres: any[];
     periodes: any[];
-  }>({ groupes: [], enseignants: [], salles: [], matieres: [], periodes: [] });
+    departements: any[];
+  }>({ groupes: [], enseignants: [], salles: [], matieres: [], periodes: [], departements: [] });
+
+  const [showGenModal, setShowGenModal] = useState(false);
+  const [genForm, setGenForm] = useState({
+    scope: "institution" as "institution" | "departement" | "groupe",
+    target_id: "",
+    periode_id: "",
+    clear_drafts: true,
+  });
+  const [genStatus, setGenStatus] = useState<{ status: string; progress: number; message: string } | null>(null);
 
   const [bannerError, setBannerError] = useState<ConflictFeedback | null>(null);
   const [showModal, setShowModal] = useState(false);
@@ -91,28 +101,35 @@ export default function CalendarPage() {
       api.get("/academic/matieres"),
       api.get("/academic/periodes"),
       api.get("/academic/creneaux"),
-    ]).then(([g, e, s, m, p, c]) => {
+      api.get("/academic/departements"),
+    ]).then(([g, e, s, m, p, c, d]) => {
       setOptions({
         groupes: g.data,
         enseignants: e.data,
         salles: s.data,
         matieres: m.data,
         periodes: p.data,
+        departements: d.data,
       });
       if (c.data.length > 0) setSlots(c.data);
     });
   }, []);
 
   const loadCalendar = () => {
+    if (!canEdit) {
+      api.get("/planning/my-timetable").then((r) => setSeances(r.data.sessions));
+      return;
+    }
     const params: Record<string, string> = {};
     if (filterType && filterId) params[`${filterType}_id`] = filterId;
     if (periodeId) params.periode_id = periodeId;
     api.get("/planning/calendar", { params }).then((r) => setSeances(r.data));
   };
 
-  useEffect(loadCalendar, [filterType, filterId, periodeId]);
+  useEffect(loadCalendar, [filterType, filterId, periodeId, canEdit]);
 
   const draftCount = seances.filter((s) => s.statut === "brouillon").length;
+  const valideCount = seances.filter((s) => s.statut === "valide").length;
 
   const openCreate = (jour = "Lundi", heure_debut = "08:00", heure_fin = "09:30") => {
     setEditing(null);
@@ -227,14 +244,59 @@ export default function CalendarPage() {
     loadCalendar();
   };
 
+  const publishAll = async () => {
+    await api.post("/planning/seances/publish", null, {
+      params: periodeId ? { periode_id: periodeId } : {},
+    });
+    loadCalendar();
+  };
+
+  const downloadExport = async (kind: "excel" | "pdf") => {
+    const params: Record<string, string> = {};
+    if (canEdit && filterType && filterId) params[`${filterType}_id`] = filterId;
+    if (canEdit && periodeId) params.periode_id = periodeId;
+    const res = await api.get(`/planning/export/${kind}`, { params, responseType: "blob" });
+    const url = URL.createObjectURL(res.data);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = kind === "excel" ? "emploi_du_temps.xlsx" : "emploi_du_temps.pdf";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const runGeneration = async (e: FormEvent) => {
+    e.preventDefault();
+    setGenStatus({ status: "pending", progress: 10, message: "Démarrage..." });
+    const { data } = await api.post("/planning/generate", {
+      scope: genForm.scope,
+      target_id: genForm.target_id ? Number(genForm.target_id) : null,
+      periode_id: genForm.periode_id ? Number(genForm.periode_id) : null,
+      clear_drafts: genForm.clear_drafts,
+    });
+    const timer = setInterval(async () => {
+      const res = await api.get(`/planning/generate/${data.job_id}`);
+      setGenStatus(res.data);
+      if (res.data.status === "done" || res.data.status === "failed") {
+        clearInterval(timer);
+        if (res.data.status === "done") {
+          loadCalendar();
+        }
+      }
+    }, 400);
+  };
+
   const entityList =
     filterType === "groupe"
       ? options.groupes
       : filterType === "enseignant"
-      ? options.enseignants
-      : filterType === "salle"
-      ? options.salles
-      : [];
+        ? options.enseignants
+        : filterType === "salle"
+          ? options.salles
+          : filterType === "matiere"
+            ? options.matieres
+            : filterType === "departement"
+              ? options.departements
+              : [];
 
   return (
     <div className="space-y-4">
@@ -242,44 +304,50 @@ export default function CalendarPage() {
         <h2 className="text-xl font-semibold text-[#1a237e]">Emploi du temps hebdomadaire</h2>
 
         <div className="flex flex-wrap gap-2 items-center">
-          <select
-            value={periodeId}
-            onChange={(e) => setPeriodeId(e.target.value)}
-            className="px-3 py-2 bg-white border border-neutral-300 rounded-md text-sm"
-          >
-            <option value="">Toutes les périodes</option>
-            {options.periodes.map((p) => (
-              <option key={p.id} value={p.id}>{p.nom}</option>
-            ))}
-          </select>
+          {user?.role === "admin" && (
+            <>
+              <select
+                value={periodeId}
+                onChange={(e) => setPeriodeId(e.target.value)}
+                className="px-3 py-2 bg-white border border-neutral-300 rounded-md text-sm"
+              >
+                <option value="">Toutes les périodes</option>
+                {options.periodes.map((p) => (
+                  <option key={p.id} value={p.id}>{p.nom}</option>
+                ))}
+              </select>
 
-          <select
-            value={filterType}
-            onChange={(e) => {
-              setFilterType(e.target.value as any);
-              setFilterId("");
-            }}
-            className="px-3 py-2 bg-white border border-neutral-300 rounded-md text-sm"
-          >
-            <option value="">Tous les cours</option>
-            <option value="groupe">Par Groupe</option>
-            <option value="enseignant">Par Enseignant</option>
-            <option value="salle">Par Salle</option>
-          </select>
+              <select
+                value={filterType}
+                onChange={(e) => {
+                  setFilterType(e.target.value as any);
+                  setFilterId("");
+                }}
+                className="px-3 py-2 bg-white border border-neutral-300 rounded-md text-sm"
+              >
+                <option value="">Tous les cours</option>
+                <option value="groupe">Par Groupe</option>
+                <option value="enseignant">Par Enseignant</option>
+                <option value="salle">Par Salle</option>
+                <option value="matiere">Par Matière</option>
+                <option value="departement">Par Département</option>
+              </select>
 
-          {filterType && (
-            <select
-              value={filterId}
-              onChange={(e) => setFilterId(e.target.value)}
-              className="px-3 py-2 bg-white border border-neutral-300 rounded-md text-sm"
-            >
-              <option value="">-- Choisir --</option>
-              {entityList.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.prenom ? `${o.prenom} ${o.nom}` : o.nom}
-                </option>
-              ))}
-            </select>
+              {filterType && (
+                <select
+                  value={filterId}
+                  onChange={(e) => setFilterId(e.target.value)}
+                  className="px-3 py-2 bg-white border border-neutral-300 rounded-md text-sm"
+                >
+                  <option value="">-- Choisir --</option>
+                  {entityList.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.prenom ? `${o.prenom} ${o.nom}` : o.nom}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </>
           )}
 
           {canEdit && (
@@ -310,14 +378,46 @@ export default function CalendarPage() {
                 </>
               )}
 
+              {valideCount > 0 && (
+                <button
+                  onClick={publishAll}
+                  className="px-3 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium rounded-md cursor-pointer"
+                >
+                  📢 Publier ({valideCount})
+                </button>
+              )}
+
               <button
                 onClick={() => openCreate()}
                 className="px-4 py-2 bg-[#1a237e] hover:bg-[#283593] text-white text-sm font-medium rounded-md cursor-pointer"
               >
                 + Planifier séance
               </button>
+              <button
+                onClick={() => {
+                  setGenStatus(null);
+                  setGenForm((f) => ({ ...f, periode_id: periodeId }));
+                  setShowGenModal(true);
+                }}
+                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-md cursor-pointer"
+              >
+                ⚡ Générer
+              </button>
             </>
           )}
+
+          <button
+            onClick={() => downloadExport("excel")}
+            className="px-3 py-2 bg-white border border-neutral-300 hover:bg-neutral-100 text-sm rounded-md cursor-pointer"
+          >
+            📥 Excel
+          </button>
+          <button
+            onClick={() => downloadExport("pdf")}
+            className="px-3 py-2 bg-white border border-neutral-300 hover:bg-neutral-100 text-sm rounded-md cursor-pointer"
+          >
+            📄 PDF
+          </button>
         </div>
       </div>
 
@@ -385,11 +485,12 @@ export default function CalendarPage() {
                             draggable={Boolean(canEdit)}
                             onDragStart={(e) => e.dataTransfer.setData("seanceId", String(s.id))}
                             onClick={() => openEdit(s)}
-                            className={`p-2 rounded text-xs space-y-0.5 ${
-                              s.statut === "brouillon"
-                                ? "bg-amber-50 border-2 border-dashed border-amber-500"
+                            className={`p-2 rounded text-xs space-y-0.5 ${s.statut === "brouillon"
+                              ? "bg-amber-50 border-2 border-dashed border-amber-500"
+                              : s.statut === "publie"
+                                ? "bg-emerald-50 border-l-4 border-emerald-700"
                                 : "bg-[#e8eaf6] border-l-4 border-[#1a237e]"
-                            } ${canEdit ? "cursor-grab hover:opacity-90" : ""}`}
+                              } ${canEdit ? "cursor-grab hover:opacity-90" : ""}`}
                           >
                             <div className="flex justify-between items-start gap-1">
                               <span className="font-semibold text-[#1a237e]">{s.matiere_nom}</span>
@@ -560,6 +661,117 @@ export default function CalendarPage() {
                 className="px-4 py-2 text-sm bg-[#1a237e] hover:bg-[#283593] text-white rounded-md cursor-pointer"
               >
                 {editing ? "Modifier" : "Planifier"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showGenModal && (
+        <div
+          className="fixed inset-0 bg-black/40 flex items-center justify-center z-50"
+          onClick={() => setShowGenModal(false)}
+        >
+          <form
+            className="bg-white p-7 rounded-xl w-[440px] max-w-[90vw] shadow-2xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={runGeneration}
+          >
+            <h3 className="text-lg font-semibold text-[#1a237e]">⚡ Génération automatique (OR-Tools)</h3>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-neutral-600">Périmètre</label>
+              <select
+                value={genForm.scope}
+                onChange={(e) => setGenForm({ ...genForm, scope: e.target.value as any, target_id: "" })}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md text-sm bg-white"
+              >
+                <option value="institution">Établissement complet</option>
+                <option value="departement">Par Département</option>
+                <option value="groupe">Par Groupe</option>
+              </select>
+            </div>
+
+            {genForm.scope === "departement" && (
+              <select
+                value={genForm.target_id}
+                onChange={(e) => setGenForm({ ...genForm, target_id: e.target.value })}
+                required
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md text-sm bg-white"
+              >
+                <option value="">-- Département --</option>
+                {options.departements.map((d) => (
+                  <option key={d.id} value={d.id}>{d.nom}</option>
+                ))}
+              </select>
+            )}
+
+            {genForm.scope === "groupe" && (
+              <select
+                value={genForm.target_id}
+                onChange={(e) => setGenForm({ ...genForm, target_id: e.target.value })}
+                required
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md text-sm bg-white"
+              >
+                <option value="">-- Groupe --</option>
+                {options.groupes.map((g) => (
+                  <option key={g.id} value={g.id}>{g.nom}</option>
+                ))}
+              </select>
+            )}
+
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-neutral-600">Période (optionnel)</label>
+              <select
+                value={genForm.periode_id}
+                onChange={(e) => setGenForm({ ...genForm, periode_id: e.target.value })}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md text-sm bg-white"
+              >
+                <option value="">Toutes les périodes</option>
+                {options.periodes.map((p) => (
+                  <option key={p.id} value={p.id}>{p.nom}</option>
+                ))}
+              </select>
+            </div>
+
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={genForm.clear_drafts}
+                onChange={(e) => setGenForm({ ...genForm, clear_drafts: e.target.checked })}
+              />
+              Remplacer les brouillons existants
+            </label>
+
+            {genStatus && (
+              <div className="space-y-1.5 text-sm">
+                <div className="w-full bg-neutral-200 h-2 rounded overflow-hidden">
+                  <div
+                    className={`h-full transition-all ${genStatus.status === "failed" ? "bg-red-600" : "bg-[#1a237e]"
+                      }`}
+                    style={{ width: `${genStatus.progress}%` }}
+                  />
+                </div>
+                <div className={genStatus.status === "failed" ? "text-red-700" : "text-neutral-700"}>
+                  {genStatus.message}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowGenModal(false)}
+                className="px-4 py-2 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 cursor-pointer"
+              >
+                Fermer
+              </button>
+              <button
+                type="submit"
+                disabled={genStatus?.status === "running" || genStatus?.status === "pending"}
+                className="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-md cursor-pointer"
+              >
+                Lancer la génération
               </button>
             </div>
           </form>

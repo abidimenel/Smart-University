@@ -22,6 +22,7 @@ class User(Base):
     full_name = Column(String, nullable=False)
     role = Column(String, nullable=False, default="etudiant")  # admin | responsable | enseignant | etudiant
     is_active = Column(Boolean, nullable=False, default=True)
+    groupe_id = Column(Integer, ForeignKey("groupes.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -211,16 +212,40 @@ class Seance(Base):
     id = Column(Integer, primary_key=True, index=True)
     besoin_id = Column(Integer, ForeignKey("besoins_cours.id", ondelete="SET NULL"), nullable=True)
     matiere_id = Column(Integer, ForeignKey("matieres.id", ondelete="CASCADE"), nullable=False)
-    enseignant_id = Column(Integer, ForeignKey("enseignants.id", ondelete="CASCADE"), nullable=False)
-    groupe_id = Column(Integer, ForeignKey("groupes.id", ondelete="CASCADE"), nullable=False)
-    salle_id = Column(Integer, ForeignKey("salles.id", ondelete="CASCADE"), nullable=False)
+    enseignant_id = Column(Integer, ForeignKey("enseignants.id", ondelete="CASCADE"), nullable=False, index=True)
+    groupe_id = Column(Integer, ForeignKey("groupes.id", ondelete="CASCADE"), nullable=False, index=True)
+    salle_id = Column(Integer, ForeignKey("salles.id", ondelete="CASCADE"), nullable=False, index=True)
     periode_id = Column(Integer, ForeignKey("periodes_academiques.id", ondelete="SET NULL"), nullable=True)
-    jour = Column(String(15), nullable=False)       # Lundi..Samedi
+    jour = Column(String(15), nullable=False, index=True)       # Lundi..Samedi
     heure_debut = Column(String(5), nullable=False)  # "08:00"
     heure_fin = Column(String(5), nullable=False)    # "09:30"
-    statut = Column(String(20), nullable=False, default="valide")  # brouillon | valide | publie
+    statut = Column(String(20), nullable=False, default="valide", index=True)  # brouillon | valide | publie
 
     matiere = relationship("Matiere", lazy="joined")
     enseignant = relationship("Enseignant", lazy="joined")
     groupe = relationship("Groupe", lazy="joined")
     salle = relationship("Salle", lazy="joined")
+
+
+# --- Sprint 9: Notifications & Audit ---
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    titre = Column(String(120), nullable=False)
+    message = Column(String(255), nullable=False)
+    is_read = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    user_email = Column(String(255), nullable=False)
+    action = Column(String(60), nullable=False)
+    details = Column(String(255), nullable=False, default="")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

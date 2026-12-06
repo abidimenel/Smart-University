@@ -98,6 +98,10 @@ def build_solver_input(db: Session, periode_id: int | None = None) -> dict:
                 "groupe_id": s.groupe_id,
                 "salle_id": s.salle_id,
             }
-            for s in db.query(Seance).all()
+            for s in (
+                db.query(Seance).filter(Seance.periode_id == periode_id).all()
+                if periode_id is not None
+                else db.query(Seance).all()
+            )
         ],
     }

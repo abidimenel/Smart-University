@@ -7,3 +7,6 @@ python-multipart
 email-validator
 pydantic-settings
 psycopg2-binary
+ortools
+openpyxl
+fpdf2

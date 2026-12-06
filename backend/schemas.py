@@ -28,6 +28,7 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=6)
     full_name: str = Field(min_length=2, max_length=150)
     role: Literal["admin", "responsable", "enseignant", "etudiant"] = "etudiant"
+    groupe_id: int | None = None
 
 
 class UserRead(BaseModel):
@@ -36,6 +37,7 @@ class UserRead(BaseModel):
     full_name: str
     role: str
     is_active: bool
+    groupe_id: int | None = None
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
@@ -44,6 +46,7 @@ class UserUpdate(BaseModel):
     email: EmailStr | None = None
     full_name: str | None = None
     role: Literal["admin", "responsable", "enseignant", "etudiant"] | None = None
+    groupe_id: int | None = None
 
 
 # --- Sprint 2: Academic Structure ---
@@ -167,6 +170,35 @@ class CreneauIn(BaseModel):
         return v
 
 
+# --- Sprint 7: Automatic Generation ---
+
+class GenerateRequest(BaseModel):
+    periode_id: int | None = None
+    scope: Literal["institution", "departement", "groupe"] = "institution"
+    target_id: int | None = None
+    clear_drafts: bool = True
+
+
+# --- Sprint 9: Notifications & Audit ---
+
+class NotificationRead(BaseModel):
+    id: int
+    titre: str
+    message: str
+    is_read: bool
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AuditLogRead(BaseModel):
+    id: int
+    user_email: str
+    action: str
+    details: str
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
 class CreneauRead(CreneauIn):
     id: int
     model_config = ConfigDict(from_attributes=True)
@@ -263,6 +295,35 @@ class DispoEnseignantIn(BaseModel):
         return v
 
 
+# --- Sprint 7: Automatic Generation ---
+
+class GenerateRequest(BaseModel):
+    periode_id: int | None = None
+    scope: Literal["institution", "departement", "groupe"] = "institution"
+    target_id: int | None = None
+    clear_drafts: bool = True
+
+
+# --- Sprint 9: Notifications & Audit ---
+
+class NotificationRead(BaseModel):
+    id: int
+    titre: str
+    message: str
+    is_read: bool
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AuditLogRead(BaseModel):
+    id: int
+    user_email: str
+    action: str
+    details: str
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
 class DispoEnseignantRead(DispoEnseignantIn):
     id: int
     model_config = ConfigDict(from_attributes=True)
@@ -357,3 +418,32 @@ class SeanceIn(BaseModel):
         if "heure_debut" in info.data and v <= info.data["heure_debut"]:
             raise ValueError("heure_fin doit être après heure_debut")
         return v
+
+
+# --- Sprint 7: Automatic Generation ---
+
+class GenerateRequest(BaseModel):
+    periode_id: int | None = None
+    scope: Literal["institution", "departement", "groupe"] = "institution"
+    target_id: int | None = None
+    clear_drafts: bool = True
+
+
+# --- Sprint 9: Notifications & Audit ---
+
+class NotificationRead(BaseModel):
+    id: int
+    titre: str
+    message: str
+    is_read: bool
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AuditLogRead(BaseModel):
+    id: int
+    user_email: str
+    action: str
+    details: str
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)

@@ -1,16 +1,21 @@
 import { useEffect, useState, FormEvent } from "react";
 import api from "./api";
-import type { User } from "./types";
+import type { Groupe, User } from "./types";
 
 const ROLES = ["admin", "responsable", "enseignant", "etudiant"] as const;
 
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
+  const [groupes, setGroupes] = useState<Groupe[]>([]);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<User | null>(null);
-  const [form, setForm] = useState({ email: "", password: "", full_name: "", role: "etudiant" });
+  const [form, setForm] = useState({ email: "", password: "", full_name: "", role: "etudiant", groupe_id: "" });
   const [filter, setFilter] = useState({ role: "", is_active: "", q: "" });
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    api.get("/academic/groupes").then((r) => setGroupes(r.data));
+  }, []);
 
   const load = () => {
     const params: Record<string, string | boolean> = {};
@@ -24,14 +29,20 @@ export default function UsersPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ email: "", password: "", full_name: "", role: "etudiant" });
+    setForm({ email: "", password: "", full_name: "", role: "etudiant", groupe_id: "" });
     setError("");
     setShowModal(true);
   };
 
   const openEdit = (u: User) => {
     setEditing(u);
-    setForm({ email: u.email, password: "", full_name: u.full_name, role: u.role });
+    setForm({
+      email: u.email,
+      password: "",
+      full_name: u.full_name,
+      role: u.role,
+      groupe_id: u.groupe_id ? String(u.groupe_id) : "",
+    });
     setError("");
     setShowModal(true);
   };
@@ -39,15 +50,17 @@ export default function UsersPage() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+    const groupe_id = form.role === "etudiant" && form.groupe_id ? Number(form.groupe_id) : null;
     try {
       if (editing) {
         await api.put(`/users/${editing.id}`, {
           email: form.email,
           full_name: form.full_name,
           role: form.role,
+          groupe_id,
         });
       } else {
-        await api.post("/users", form);
+        await api.post("/users", { ...form, groupe_id });
       }
       setShowModal(false);
       load();
@@ -201,6 +214,18 @@ export default function UsersPage() {
                 <option key={r} value={r}>{r}</option>
               ))}
             </select>
+            {form.role === "etudiant" && (
+              <select
+                value={form.groupe_id}
+                onChange={(e) => setForm((f) => ({ ...f, groupe_id: e.target.value }))}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md text-sm bg-white focus:outline-none focus:border-[#1a237e]"
+              >
+                <option value="">-- Groupe (optionnel) --</option>
+                {groupes.map((g) => (
+                  <option key={g.id} value={g.id}>{g.nom}</option>
+                ))}
+              </select>
+            )}
             {error && (
               <div className="text-sm text-red-700 bg-red-50 px-3 py-2 rounded-md">
                 {error}

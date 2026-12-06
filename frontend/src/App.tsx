@@ -8,6 +8,7 @@ import AcademicPage from "./AcademicPage";
 import ResourcesPage from "./ResourcesPage";
 import NeedsPage from "./NeedsPage";
 import CalendarPage from "./CalendarPage";
+import AuditPage from "./AuditPage";
 
 /** Redirects to /login if not authenticated. Renders <Layout /> (which has <Outlet />) otherwise. */
 function RequireAuth() {
@@ -57,6 +58,7 @@ function AppRoutes() {
         </Route>
         <Route element={<RequireAdmin />}>
           <Route path="users" element={<UsersPage />} />
+          <Route path="audit" element={<AuditPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" />} />

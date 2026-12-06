@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from auth import hash_password, require_admin
 from database import get_db
 from models import User
+from routes_ops import log_action
 from schemas import UserCreate, UserRead, UserUpdate
 
 router = APIRouter(prefix="/api/users", tags=["users"])
@@ -30,7 +31,7 @@ def list_users(
 
 
 @router.post("", response_model=UserRead, status_code=201)
-def create_user(body: UserCreate, db: Session = Depends(get_db), _=Depends(require_admin)):
+def create_user(body: UserCreate, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     if db.query(User).filter(User.email == body.email).first():
         raise HTTPException(409, "Email déjà utilisé")
     user = User(
@@ -38,8 +39,10 @@ def create_user(body: UserCreate, db: Session = Depends(get_db), _=Depends(requi
         hashed_pwd=hash_password(body.password),
         full_name=body.full_name,
         role=body.role,
+        groupe_id=body.groupe_id,
     )
     db.add(user)
+    log_action(db, admin, "CREATE_USER", f"{body.email} ({body.role})")
     db.commit()
     db.refresh(user)
     return user
@@ -71,31 +74,34 @@ def update_user(
 
 
 @router.patch("/{user_id}/activate", response_model=UserRead)
-def activate_user(user_id: int, db: Session = Depends(get_db), _=Depends(require_admin)):
+def activate_user(user_id: int, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     user = db.get(User, user_id)
     if not user:
         raise HTTPException(404)
     user.is_active = True
+    log_action(db, admin, "ACTIVATE_USER", user.email)
     db.commit()
     db.refresh(user)
     return user
 
 
 @router.patch("/{user_id}/deactivate", response_model=UserRead)
-def deactivate_user(user_id: int, db: Session = Depends(get_db), _=Depends(require_admin)):
+def deactivate_user(user_id: int, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     user = db.get(User, user_id)
     if not user:
         raise HTTPException(404)
     user.is_active = False
+    log_action(db, admin, "DEACTIVATE_USER", user.email)
     db.commit()
     db.refresh(user)
     return user
 
 
 @router.delete("/{user_id}", status_code=204)
-def delete_user(user_id: int, db: Session = Depends(get_db), _=Depends(require_admin)):
+def delete_user(user_id: int, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     user = db.get(User, user_id)
     if not user:
         raise HTTPException(404)
+    log_action(db, admin, "DELETE_USER", user.email)
     db.delete(user)
     db.commit()

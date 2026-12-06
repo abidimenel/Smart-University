@@ -1,5 +1,15 @@
+import { useEffect, useState } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
+import api from "./api";
 import { useAuth } from "./auth";
+
+interface Notif {
+  id: number;
+  titre: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
 
 const NAV_LINKS = [
   { to: "/", label: "📊 Accueil", roles: ["admin", "responsable", "enseignant", "etudiant"] },
@@ -8,23 +18,63 @@ const NAV_LINKS = [
   { to: "/resources", label: "🏫 Ressources", roles: ["admin", "responsable", "enseignant"] },
   { to: "/needs", label: "📋 Besoins", roles: ["admin", "responsable"] },
   { to: "/users", label: "👥 Comptes", roles: ["admin"] },
+  { to: "/audit", label: "📜 Audit", roles: ["admin"] },
 ];
 
 export default function Layout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
+  const [notifs, setNotifs] = useState<Notif[]>([]);
+  const [openBell, setOpenBell] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    api.get("/notifications").then((r) => setNotifs(r.data));
+
+    const token = localStorage.getItem("access_token");
+    if (!token) return;
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(`${proto}//${location.host}/api/ws/notifications?token=${token}`);
+    ws.onmessage = (ev) => {
+      try {
+        const item: Notif = JSON.parse(ev.data);
+        setNotifs((prev) => [item, ...prev]);
+      } catch {
+        // ignore malformed frames
+      }
+    };
+    return () => ws.close();
+  }, []);
+
+  const unread = notifs.filter((n) => !n.is_read).length;
+
+  const markRead = async (id: number) => {
+    await api.patch(`/notifications/${id}/read`);
+    setNotifs((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
+  };
+
+  const markAllRead = async () => {
+    await api.patch("/notifications/read-all");
+    setNotifs((prev) => prev.map((n) => ({ ...n, is_read: true })));
+  };
 
   return (
     <div className="flex min-h-screen bg-neutral-100 text-neutral-800">
-      <aside className="w-56 shrink-0 bg-[#1a237e] text-white flex flex-col">
-        <div className="px-4 py-5 text-lg font-semibold border-b border-white/10">
-          🎓 iTeam University
+      <aside
+        className={`${
+          menuOpen ? "fixed inset-y-0 left-0 z-40 flex" : "hidden"
+        } md:flex w-56 shrink-0 bg-[#1a237e] text-white flex-col`}
+      >
+        <div className="px-4 py-5 text-lg font-semibold border-b border-white/10 flex justify-between items-center">
+          <span>🎓 iTeam University</span>
+          <button onClick={() => setMenuOpen(false)} className="md:hidden text-sm cursor-pointer">✕</button>
         </div>
         <nav className="flex flex-col py-2">
           {NAV_LINKS.filter((l) => l.roles.includes(user!.role)).map((l) => (
             <Link
               key={l.to}
               to={l.to}
+              onClick={() => setMenuOpen(false)}
               className={`px-4 py-3 text-sm transition-colors ${
                 pathname === l.to
                   ? "bg-white/15 text-white font-medium"
@@ -38,14 +88,69 @@ export default function Layout() {
       </aside>
 
       <main className="flex-1 flex flex-col min-w-0">
-        <header className="flex justify-between items-center px-6 py-3 bg-white border-b border-neutral-200">
-          <span className="text-sm font-medium">Bonjour, {user!.full_name}</span>
-          <button
-            onClick={logout}
-            className="px-3 py-1.5 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 cursor-pointer"
-          >
-            ⏻ Déconnexion
-          </button>
+        <header className="flex justify-between items-center px-4 md:px-6 py-3 bg-white border-b border-neutral-200">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setMenuOpen((m) => !m)}
+              className="md:hidden px-2 py-1 border border-neutral-300 rounded text-sm cursor-pointer"
+              aria-label="Menu"
+            >
+              ☰
+            </button>
+            <span className="text-sm font-medium">Bonjour, {user!.full_name}</span>
+          </div>
+          <div className="flex items-center gap-3 relative">
+            <button
+              onClick={() => setOpenBell((o) => !o)}
+              className="relative px-2.5 py-1.5 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 cursor-pointer"
+              title="Notifications"
+            >
+              🔔
+              {unread > 0 && (
+                <span className="ml-1 px-1.5 py-0.5 text-xs bg-red-600 text-white rounded-full">
+                  {unread}
+                </span>
+              )}
+            </button>
+
+            {openBell && (
+              <div className="absolute right-0 top-11 w-80 bg-white border border-neutral-200 rounded-lg shadow-xl z-50 overflow-hidden">
+                <div className="flex justify-between items-center px-3 py-2 bg-[#1a237e] text-white text-xs">
+                  <span>Notifications ({unread} non lues)</span>
+                  {unread > 0 && (
+                    <button onClick={markAllRead} className="underline cursor-pointer">
+                      Tout lire
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-72 overflow-y-auto divide-y divide-neutral-100">
+                  {notifs.length === 0 ? (
+                    <div className="p-4 text-xs text-neutral-400 text-center">Aucune notification</div>
+                  ) : (
+                    notifs.map((n) => (
+                      <div
+                        key={n.id}
+                        onClick={() => !n.is_read && markRead(n.id)}
+                        className={`p-3 text-xs cursor-pointer ${
+                          n.is_read ? "bg-white text-neutral-500" : "bg-indigo-50 font-medium"
+                        }`}
+                      >
+                        <div className="text-[#1a237e]">{n.titre}</div>
+                        <div className="mt-0.5">{n.message}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            <button
+              onClick={logout}
+              className="px-3 py-1.5 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 cursor-pointer"
+            >
+              ⏻ Déconnexion
+            </button>
+          </div>
         </header>
         <div className="p-6 flex-1">
           <Outlet />

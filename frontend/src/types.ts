@@ -4,6 +4,7 @@ export interface User {
   full_name: string;
   role: "admin" | "responsable" | "enseignant" | "etudiant";
   is_active: boolean;
+  groupe_id: number | null;
   created_at: string;
 }
 

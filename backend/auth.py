@@ -52,6 +52,8 @@ def get_current_user(
     """Decode the JWT, load the user, reject if inactive."""
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        if payload.get("type") == "refresh":
+            raise ValueError
         user_id = int(payload["sub"])
     except (JWTError, ValueError, KeyError):
         raise HTTPException(401, "Token invalide")
