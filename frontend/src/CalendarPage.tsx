@@ -1,4 +1,15 @@
 import { FormEvent, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  Check,
+  Download,
+  FileSpreadsheet,
+  Megaphone,
+  Trash2,
+  Undo2,
+  X,
+  Zap,
+} from "lucide-react";
 import api from "./api";
 import { useAuth } from "./auth";
 
@@ -111,7 +122,12 @@ export default function CalendarPage() {
         periodes: p.data,
         departements: d.data,
       });
-      if (c.data.length > 0) setSlots(c.data);
+      if (c.data.length > 0) {
+        const unique = Array.from(
+          new Map(c.data.map((x: any) => [`${x.heure_debut}-${x.heure_fin}`, x])).values()
+        ).sort((a: any, b: any) => a.heure_debut.localeCompare(b.heure_debut));
+        setSlots(unique as typeof DEFAULT_SLOTS);
+      }
     });
   }, []);
 
@@ -365,15 +381,15 @@ export default function CalendarPage() {
                 <>
                   <button
                     onClick={validateDrafts}
-                    className="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium rounded-md cursor-pointer"
+                    className="flex items-center gap-1 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium rounded-md cursor-pointer"
                   >
-                    ✅ Valider ({draftCount})
+                    <Check className="w-3.5 h-3.5" /> Valider ({draftCount})
                   </button>
                   <button
                     onClick={cancelDrafts}
-                    className="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium rounded-md cursor-pointer"
+                    className="flex items-center gap-1 px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium rounded-md cursor-pointer"
                   >
-                    ↩️ Annuler brouillons
+                    <Undo2 className="w-3.5 h-3.5" /> Annuler brouillons
                   </button>
                 </>
               )}
@@ -381,9 +397,9 @@ export default function CalendarPage() {
               {valideCount > 0 && (
                 <button
                   onClick={publishAll}
-                  className="px-3 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium rounded-md cursor-pointer"
+                  className="flex items-center gap-1 px-3 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium rounded-md cursor-pointer"
                 >
-                  📢 Publier ({valideCount})
+                  <Megaphone className="w-3.5 h-3.5" /> Publier ({valideCount})
                 </button>
               )}
 
@@ -399,24 +415,24 @@ export default function CalendarPage() {
                   setGenForm((f) => ({ ...f, periode_id: periodeId }));
                   setShowGenModal(true);
                 }}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-md cursor-pointer"
+                className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-md cursor-pointer"
               >
-                ⚡ Générer
+                <Zap className="w-4 h-4" /> Générer
               </button>
             </>
           )}
 
           <button
             onClick={() => downloadExport("excel")}
-            className="px-3 py-2 bg-white border border-neutral-300 hover:bg-neutral-100 text-sm rounded-md cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 bg-white border border-neutral-300 hover:bg-neutral-100 text-sm rounded-md cursor-pointer"
           >
-            📥 Excel
+            <FileSpreadsheet className="w-4 h-4" /> Excel
           </button>
           <button
             onClick={() => downloadExport("pdf")}
-            className="px-3 py-2 bg-white border border-neutral-300 hover:bg-neutral-100 text-sm rounded-md cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 bg-white border border-neutral-300 hover:bg-neutral-100 text-sm rounded-md cursor-pointer"
           >
-            📄 PDF
+            <Download className="w-4 h-4" /> PDF
           </button>
         </div>
       </div>
@@ -424,8 +440,12 @@ export default function CalendarPage() {
       {bannerError && (
         <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-4 py-3 rounded-md space-y-2">
           <div className="flex justify-between items-center">
-            <span>⚠️ {bannerError.message}</span>
-            <button onClick={() => setBannerError(null)} className="font-bold cursor-pointer">✕</button>
+            <span className="flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 shrink-0" /> {bannerError.message}
+            </span>
+            <button onClick={() => setBannerError(null)} className="cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
           </div>
           {bannerError.suggestions.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -503,7 +523,7 @@ export default function CalendarPage() {
                                   title="Supprimer"
                                   className="text-neutral-500 hover:text-red-600 cursor-pointer"
                                 >
-                                  🗑️
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               )}
                             </div>
@@ -677,7 +697,9 @@ export default function CalendarPage() {
             onClick={(e) => e.stopPropagation()}
             onSubmit={runGeneration}
           >
-            <h3 className="text-lg font-semibold text-[#1a237e]">⚡ Génération automatique (OR-Tools)</h3>
+            <h3 className="flex items-center gap-1.5 text-lg font-semibold text-[#1a237e]">
+              <Zap className="w-5 h-5" /> Génération automatique (OR-Tools)
+            </h3>
 
             <div className="space-y-1">
               <label className="block text-xs font-medium text-neutral-600">Périmètre</label>

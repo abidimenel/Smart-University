@@ -113,6 +113,53 @@ def get_my_timetable(db: Session = Depends(get_db), user: User = Depends(get_cur
     }
 
 
+@router.get("/dashboard")
+def get_dashboard(db: Session = Depends(get_db), _=Depends(require_staff)):
+    seances = db.query(Seance).all()
+    rooms = db.query(Salle).order_by(Salle.nom).all()
+    teachers = db.query(Enseignant).order_by(Enseignant.nom).all()
+
+    room_counts: dict[int, int] = {}
+    teacher_mins: dict[int, int] = {}
+    teacher_counts: dict[int, int] = {}
+    for s in seances:
+        room_counts[s.salle_id] = room_counts.get(s.salle_id, 0) + 1
+        teacher_counts[s.enseignant_id] = teacher_counts.get(s.enseignant_id, 0) + 1
+        h1, m1 = map(int, s.heure_debut.split(":"))
+        h2, m2 = map(int, s.heure_fin.split(":"))
+        teacher_mins[s.enseignant_id] = teacher_mins.get(s.enseignant_id, 0) + ((h2 * 60 + m2) - (h1 * 60 + m1))
+
+    return {
+        "counts": {
+            "seances": len(seances),
+            "brouillons": sum(1 for s in seances if s.statut == "brouillon"),
+            "valides": sum(1 for s in seances if s.statut == "valide"),
+            "publies": sum(1 for s in seances if s.statut == "publie"),
+            "groupes": db.query(Groupe).count(),
+            "enseignants": len(teachers),
+            "salles": len(rooms),
+            "besoins": db.query(BesoinCours).count(),
+        },
+        "rooms": sorted(
+            [{"nom": r.nom, "type": r.type, "seances": room_counts.get(r.id, 0)} for r in rooms],
+            key=lambda x: x["seances"],
+            reverse=True,
+        ),
+        "teachers": sorted(
+            [
+                {
+                    "nom": f"{t.prenom} {t.nom}",
+                    "seances": teacher_counts.get(t.id, 0),
+                    "hours": round(teacher_mins.get(t.id, 0) / 60, 2),
+                }
+                for t in teachers
+            ],
+            key=lambda x: x["hours"],
+            reverse=True,
+        ),
+    }
+
+
 def _suggest_slots(
     db: Session, body: SeanceIn, exclude_id: int | None = None, limit: int = 5
 ) -> list[dict]:

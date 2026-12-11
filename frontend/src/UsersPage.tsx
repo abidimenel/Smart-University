@@ -1,4 +1,5 @@
 import { useEffect, useState, FormEvent } from "react";
+import { Lock, Pencil, Trash2, Unlock } from "lucide-react";
 import api from "./api";
 import type { Groupe, User } from "./types";
 
@@ -140,18 +141,24 @@ export default function UsersPage() {
                 <td className="px-4 py-2.5 border border-neutral-200">{u.email}</td>
                 <td className="px-4 py-2.5 border border-neutral-200">{u.role}</td>
                 <td className="px-4 py-2.5 border border-neutral-200">
-                  {u.is_active ? "🟢 Actif" : "🔴 Inactif"}
+                  <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${u.is_active ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
+                    {u.is_active ? "Actif" : "Inactif"}
+                  </span>
                 </td>
                 <td className="px-4 py-2.5 border border-neutral-200 space-x-1">
-                  <button onClick={() => openEdit(u)} title="Modifier" className="p-1 rounded hover:bg-neutral-200 cursor-pointer">✏️</button>
+                  <button onClick={() => openEdit(u)} title="Modifier" className="p-1.5 rounded hover:bg-neutral-200 text-neutral-700 cursor-pointer">
+                    <Pencil className="w-4 h-4" />
+                  </button>
                   <button
                     onClick={() => toggleActive(u)}
                     title={u.is_active ? "Désactiver" : "Activer"}
-                    className="p-1 rounded hover:bg-neutral-200 cursor-pointer"
+                    className="p-1.5 rounded hover:bg-neutral-200 text-neutral-700 cursor-pointer"
                   >
-                    {u.is_active ? "🔒" : "🔓"}
+                    {u.is_active ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
                   </button>
-                  <button onClick={() => remove(u)} title="Supprimer" className="p-1 rounded hover:bg-neutral-200 cursor-pointer">🗑️</button>
+                  <button onClick={() => remove(u)} title="Supprimer" className="p-1.5 rounded hover:bg-red-100 text-red-600 cursor-pointer">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </td>
               </tr>
             ))}

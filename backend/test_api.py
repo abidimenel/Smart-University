@@ -144,17 +144,20 @@ with TestClient(app) as client:
     assert len(cal) == 2 and all(s["statut"] == "brouillon" for s in cal)
 
     # 14. Sprint 8: Consultation filters (US-25), Publish (US-26), Student portal (US-27)
-    assert client.post("/api/planning/seances/validate-drafts", headers=admin_hdr).json()["validated"] == 2
+    assert client.post("/api/planning/seances/validate-drafts", headers=admin_hdr, params={"periode_id": p["id"]}).json()["validated"] == 2
     # Before publish: student sees 0 sessions
     client.patch(f"/api/users/{stu_id}/activate", headers=admin_hdr)
     client.put(f"/api/users/{stu_id}", headers=admin_hdr, json={"groupe_id": g["id"]})
     stu_hdr2 = {"Authorization": f"Bearer {client.post('/api/auth/login', json={'email': 'test.etu@iteam.tn', 'password': 'secret123'}).json()['access_token']}"}
     assert len(client.get("/api/planning/my-timetable", headers=stu_hdr2).json()["sessions"]) == 0
     # After publish: student sees 2 sessions + 3.0 hours, and dept/matiere filters work
-    assert client.post("/api/planning/seances/publish", headers=admin_hdr).json()["published"] == 2
+    assert client.post("/api/planning/seances/publish", headers=admin_hdr, params={"periode_id": p["id"]}).json()["published"] == 2
     my_tt = client.get("/api/planning/my-timetable", headers=stu_hdr2).json()
     assert len(my_tt["sessions"]) == 2 and my_tt["total_hours"] == 3.0
     assert len(client.get("/api/planning/calendar", headers=admin_hdr, params={"departement_id": d["id"], "matiere_id": m["id"]}).json()) == 2
+    dash = client.get("/api/planning/dashboard", headers=admin_hdr)
+    assert dash.status_code == 200 and dash.json()["counts"]["publies"] >= 2
+    assert client.get("/api/planning/dashboard", headers=stu_hdr2).status_code == 403
 
     # 15. Sprint 9: Notifications (REST + WebSocket), Exports (Excel + PDF), Audit Log
     notifs = client.get("/api/notifications", headers=stu_hdr2).json()
@@ -202,14 +205,45 @@ with TestClient(app) as client:
     assert own_dis.status_code == 201
     client.delete(f"/api/resources/disponibilites/{own_dis.json()['id']}", headers=t_hdr)
     assert len(client.get("/api/planning/my-timetable", headers=t_hdr).json()["sessions"]) == 2
+
+    # Course Supports: upload PDF for g, reject .exe, student in g downloads, other group gets 403
+    assert client.post(
+        "/api/supports", headers=t_hdr,
+        data={"titre": "Bad", "groupe_ids": str(g["id"])},
+        files={"file": ("virus.exe", b"MZ", "application/octet-stream")},
+    ).status_code == 400
+    sup = client.post(
+        "/api/supports", headers=t_hdr,
+        data={"titre": "Chapitre 1", "groupe_ids": str(g["id"]), "matiere_id": str(m["id"])},
+        files={"file": ("cours.pdf", b"%PDF-1.4 demo", "application/pdf")},
+    )
+    assert sup.status_code == 201
+    sup_id = sup.json()["id"]
+    assert len(client.get("/api/supports", headers=stu_hdr2).json()) >= 1
+    dl = client.get(f"/api/supports/{sup_id}/download", headers=stu_hdr2)
+    assert dl.status_code == 200 and dl.content == b"%PDF-1.4 demo"
+    # Student moved to another group -> 403
+    g_other2 = client.post("/api/academic/groupes", headers=admin_hdr, json={"nom": "L1-NOACCESS", "effectif": 20, "niveau_id": n["id"]}).json()
+    client.put(f"/api/users/{stu_id}", headers=admin_hdr, json={"groupe_id": g_other2["id"]})
+    assert client.get(f"/api/supports/{sup_id}/download", headers=stu_hdr2).status_code == 403
+    assert client.delete(f"/api/supports/{sup_id}", headers=t_hdr).status_code == 204
+    client.delete(f"/api/academic/groupes/{g_other2['id']}", headers=admin_hdr)
+
     client.delete(f"/api/resources/enseignants/{ens_other['id']}", headers=admin_hdr)
     client.delete(f"/api/users/{t_user['id']}", headers=admin_hdr)
 
     # Update & delete published session -> student receives notifications
     s0 = my_tt["sessions"][0]
+    used = {(s["jour"], s["heure_debut"]) for s in my_tt["sessions"]}
+    free_jour, free_hd, free_hf = next(
+        (j, hd, hf)
+        for j in ["Samedi", "Vendredi", "Jeudi"]
+        for hd, hf in [("15:45", "17:15"), ("14:00", "15:30")]
+        if (j, hd) not in used
+    )
     assert client.put(f"/api/planning/seances/{s0['id']}", headers=admin_hdr, json={
         "matiere_id": m["id"], "enseignant_id": ens["id"], "groupe_id": g["id"], "salle_id": sal_big["id"],
-        "periode_id": p["id"], "jour": "Samedi", "heure_debut": "08:00", "heure_fin": "09:30", "statut": "publie",
+        "periode_id": p["id"], "jour": free_jour, "heure_debut": free_hd, "heure_fin": free_hf, "statut": "publie",
     }).status_code == 200
     for s in my_tt["sessions"]:
         client.delete(f"/api/planning/seances/{s['id']}", headers=admin_hdr)

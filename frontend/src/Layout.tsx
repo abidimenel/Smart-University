@@ -1,5 +1,20 @@
 import { useEffect, useState } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
+import {
+  Bell,
+  BookOpen,
+  Building2,
+  Calendar,
+  ClipboardList,
+  FileText,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  School,
+  Users,
+  X,
+} from "lucide-react";
 import api from "./api";
 import { useAuth } from "./auth";
 
@@ -12,13 +27,14 @@ interface Notif {
 }
 
 const NAV_LINKS = [
-  { to: "/", label: "📊 Accueil", roles: ["admin", "responsable", "enseignant", "etudiant"] },
-  { to: "/calendar", label: "📅 Emploi du temps", roles: ["admin", "responsable", "enseignant", "etudiant"] },
-  { to: "/academic", label: "🏛️ Structure", roles: ["admin", "responsable"] },
-  { to: "/resources", label: "🏫 Ressources", roles: ["admin", "responsable", "enseignant"] },
-  { to: "/needs", label: "📋 Besoins", roles: ["admin", "responsable"] },
-  { to: "/users", label: "👥 Comptes", roles: ["admin"] },
-  { to: "/audit", label: "📜 Audit", roles: ["admin"] },
+  { to: "/", label: "Accueil", icon: LayoutDashboard, roles: ["admin", "responsable", "enseignant", "etudiant"] },
+  { to: "/calendar", label: "Emploi du temps", icon: Calendar, roles: ["admin", "responsable", "enseignant", "etudiant"] },
+  { to: "/supports", label: "Supports", icon: BookOpen, roles: ["admin", "responsable", "enseignant", "etudiant"] },
+  { to: "/academic", label: "Structure", icon: Building2, roles: ["admin", "responsable"] },
+  { to: "/resources", label: "Ressources", icon: School, roles: ["admin", "responsable", "enseignant"] },
+  { to: "/needs", label: "Besoins", icon: ClipboardList, roles: ["admin", "responsable"] },
+  { to: "/users", label: "Comptes", icon: Users, roles: ["admin"] },
+  { to: "/audit", label: "Audit", icon: FileText, roles: ["admin"] },
 ];
 
 export default function Layout() {
@@ -66,24 +82,32 @@ export default function Layout() {
         } md:flex w-56 shrink-0 bg-[#1a237e] text-white flex-col`}
       >
         <div className="px-4 py-5 text-lg font-semibold border-b border-white/10 flex justify-between items-center">
-          <span>🎓 iTeam University</span>
-          <button onClick={() => setMenuOpen(false)} className="md:hidden text-sm cursor-pointer">✕</button>
+          <span className="flex items-center gap-2">
+            <GraduationCap className="w-5 h-5" /> iTeam University
+          </span>
+          <button onClick={() => setMenuOpen(false)} className="md:hidden cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
         </div>
         <nav className="flex flex-col py-2">
-          {NAV_LINKS.filter((l) => l.roles.includes(user!.role)).map((l) => (
-            <Link
-              key={l.to}
-              to={l.to}
-              onClick={() => setMenuOpen(false)}
-              className={`px-4 py-3 text-sm transition-colors ${
-                pathname === l.to
-                  ? "bg-white/15 text-white font-medium"
-                  : "text-white/75 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              {l.label}
-            </Link>
-          ))}
+          {NAV_LINKS.filter((l) => l.roles.includes(user!.role)).map((l) => {
+            const Icon = l.icon;
+            return (
+              <Link
+                key={l.to}
+                to={l.to}
+                onClick={() => setMenuOpen(false)}
+                className={`flex items-center gap-2.5 px-4 py-3 text-sm transition-colors ${
+                  pathname === l.to
+                    ? "bg-white/15 text-white font-medium"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                {l.label}
+              </Link>
+            );
+          })}
         </nav>
       </aside>
 
@@ -92,22 +116,22 @@ export default function Layout() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMenuOpen((m) => !m)}
-              className="md:hidden px-2 py-1 border border-neutral-300 rounded text-sm cursor-pointer"
+              className="md:hidden p-1.5 border border-neutral-300 rounded cursor-pointer"
               aria-label="Menu"
             >
-              ☰
+              <Menu className="w-4 h-4" />
             </button>
             <span className="text-sm font-medium">Bonjour, {user!.full_name}</span>
           </div>
           <div className="flex items-center gap-3 relative">
             <button
               onClick={() => setOpenBell((o) => !o)}
-              className="relative px-2.5 py-1.5 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 cursor-pointer"
+              className="relative flex items-center gap-1 px-2.5 py-1.5 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 cursor-pointer"
               title="Notifications"
             >
-              🔔
+              <Bell className="w-4 h-4" />
               {unread > 0 && (
-                <span className="ml-1 px-1.5 py-0.5 text-xs bg-red-600 text-white rounded-full">
+                <span className="px-1.5 py-0.5 text-xs bg-red-600 text-white rounded-full">
                   {unread}
                 </span>
               )}
@@ -146,9 +170,9 @@ export default function Layout() {
 
             <button
               onClick={logout}
-              className="px-3 py-1.5 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 cursor-pointer"
             >
-              ⏻ Déconnexion
+              <LogOut className="w-4 h-4" /> Déconnexion
             </button>
           </div>
         </header>

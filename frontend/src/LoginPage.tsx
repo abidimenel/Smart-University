@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { GraduationCap } from "lucide-react";
 import { useAuth } from "./auth";
 
 export default function LoginPage() {
@@ -28,7 +29,9 @@ export default function LoginPage() {
         className="bg-white p-10 rounded-xl w-96 shadow-2xl space-y-4"
       >
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-[#1a237e]">🎓 iTeam University</h1>
+          <h1 className="flex items-center justify-center gap-2 text-2xl font-bold text-[#1a237e]">
+            <GraduationCap className="w-7 h-7" /> iTeam University
+          </h1>
           <p className="text-sm text-neutral-500 mt-1">Gestion d'Emploi du Temps</p>
         </div>
 

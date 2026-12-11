@@ -19,7 +19,7 @@ const TABS: TabDef[] = [
     key: "contraintes",
     label: "Contraintes & Préférences",
     banner:
-      "ℹ️ Ces contraintes personnalisées sont enregistrées à titre informatif ; le solveur OR-Tools applique automatiquement les contraintes dures structurelles (chevauchements, capacité, type de salle, indisponibilités).",
+      "Ces contraintes personnalisées sont enregistrées à titre informatif ; le solveur OR-Tools applique automatiquement les contraintes dures structurelles (chevauchements, capacité, type de salle, indisponibilités).",
     fields: [
       { name: "nom", label: "Nom", required: true },
       { name: "type", label: "Type", type: "enum", enumValues: ["dure", "souple"], required: true, defaultVal: "dure" },

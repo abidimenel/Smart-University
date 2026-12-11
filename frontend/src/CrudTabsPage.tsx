@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import { Info, Pencil, Trash2 } from "lucide-react";
 import api from "./api";
 
 export interface FieldDef {
@@ -134,7 +135,13 @@ export default function CrudTabsPage({
     if (f.type === "multiselect" && f.optionsKey) {
       return (val as number[])?.map((id) => labelFor(f.optionsKey!, id)).join(", ") || "—";
     }
-    if (f.type === "checkbox") return val ? "🟢 Oui" : "🔴 Non";
+    if (f.type === "checkbox") {
+      return (
+        <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${val ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
+          {val ? "Oui" : "Non"}
+        </span>
+      );
+    }
     return val ?? "—";
   };
 
@@ -169,8 +176,9 @@ export default function CrudTabsPage({
       </div>
 
       {tab.banner && (
-        <div className="text-xs text-indigo-900 bg-indigo-50 border border-indigo-200 px-3 py-2 rounded-md">
-          {tab.banner}
+        <div className="flex items-center gap-2 text-xs text-indigo-900 bg-indigo-50 border border-indigo-200 px-3 py-2 rounded-md">
+          <Info className="w-4 h-4 shrink-0" />
+          <span>{tab.banner}</span>
         </div>
       )}
 
@@ -198,8 +206,12 @@ export default function CrudTabsPage({
                 ))}
                 {canEdit && (
                   <td className="px-4 py-2.5 border border-neutral-200 space-x-1 whitespace-nowrap">
-                    <button onClick={() => openEdit(row)} title="Modifier" className="p-1 rounded hover:bg-neutral-200 cursor-pointer">✏️</button>
-                    <button onClick={() => remove(row)} title="Supprimer" className="p-1 rounded hover:bg-neutral-200 cursor-pointer">🗑️</button>
+                    <button onClick={() => openEdit(row)} title="Modifier" className="p-1.5 rounded hover:bg-neutral-200 text-neutral-700 cursor-pointer">
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => remove(row)} title="Supprimer" className="p-1.5 rounded hover:bg-red-100 text-red-600 cursor-pointer">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </td>
                 )}
               </tr>

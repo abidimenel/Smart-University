@@ -199,6 +199,34 @@ class AuditLogRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# --- Course Supports ---
+
+class SupportRead(BaseModel):
+    id: int
+    titre: str
+    filename: str
+    matiere_id: int | None
+    matiere_nom: str | None
+    uploaded_by: int
+    groupe_ids: list[int]
+    groupe_noms: list[str]
+    created_at: datetime
+
+    @classmethod
+    def from_orm_enriched(cls, s):
+        return cls(
+            id=s.id,
+            titre=s.titre,
+            filename=s.filename,
+            matiere_id=s.matiere_id,
+            matiere_nom=s.matiere.nom if s.matiere else None,
+            uploaded_by=s.uploaded_by,
+            groupe_ids=[g.id for g in s.groupes],
+            groupe_noms=[g.nom for g in s.groupes],
+            created_at=s.created_at,
+        )
+
+
 class CreneauRead(CreneauIn):
     id: int
     model_config = ConfigDict(from_attributes=True)
@@ -324,6 +352,34 @@ class AuditLogRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# --- Course Supports ---
+
+class SupportRead(BaseModel):
+    id: int
+    titre: str
+    filename: str
+    matiere_id: int | None
+    matiere_nom: str | None
+    uploaded_by: int
+    groupe_ids: list[int]
+    groupe_noms: list[str]
+    created_at: datetime
+
+    @classmethod
+    def from_orm_enriched(cls, s):
+        return cls(
+            id=s.id,
+            titre=s.titre,
+            filename=s.filename,
+            matiere_id=s.matiere_id,
+            matiere_nom=s.matiere.nom if s.matiere else None,
+            uploaded_by=s.uploaded_by,
+            groupe_ids=[g.id for g in s.groupes],
+            groupe_noms=[g.nom for g in s.groupes],
+            created_at=s.created_at,
+        )
+
+
 class DispoEnseignantRead(DispoEnseignantIn):
     id: int
     model_config = ConfigDict(from_attributes=True)
@@ -447,3 +503,31 @@ class AuditLogRead(BaseModel):
     details: str
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
+
+
+# --- Course Supports ---
+
+class SupportRead(BaseModel):
+    id: int
+    titre: str
+    filename: str
+    matiere_id: int | None
+    matiere_nom: str | None
+    uploaded_by: int
+    groupe_ids: list[int]
+    groupe_noms: list[str]
+    created_at: datetime
+
+    @classmethod
+    def from_orm_enriched(cls, s):
+        return cls(
+            id=s.id,
+            titre=s.titre,
+            filename=s.filename,
+            matiere_id=s.matiere_id,
+            matiere_nom=s.matiere.nom if s.matiere else None,
+            uploaded_by=s.uploaded_by,
+            groupe_ids=[g.id for g in s.groupes],
+            groupe_noms=[g.nom for g in s.groupes],
+            created_at=s.created_at,
+        )

@@ -15,6 +15,7 @@ from routes_academic import router as academic_router
 from routes_resources import router as resources_router
 from routes_planning import router as planning_router
 from routes_ops import router as ops_router
+from routes_supports import router as supports_router
 
 
 @asynccontextmanager
@@ -55,3 +56,4 @@ app.include_router(academic_router)
 app.include_router(resources_router)
 app.include_router(planning_router)
 app.include_router(ops_router)
+app.include_router(supports_router)

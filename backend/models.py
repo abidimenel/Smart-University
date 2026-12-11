@@ -249,3 +249,28 @@ class AuditLog(Base):
     action = Column(String(60), nullable=False)
     details = Column(String(255), nullable=False, default="")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+# --- Course Supports (Word / PDF / PowerPoint) ---
+
+support_groupe = Table(
+    "support_groupe",
+    Base.metadata,
+    Column("support_id", Integer, ForeignKey("supports_cours.id", ondelete="CASCADE"), primary_key=True),
+    Column("groupe_id", Integer, ForeignKey("groupes.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class SupportCours(Base):
+    __tablename__ = "supports_cours"
+
+    id = Column(Integer, primary_key=True, index=True)
+    titre = Column(String(150), nullable=False)
+    filename = Column(String(255), nullable=False)
+    stored_name = Column(String(255), nullable=False)
+    matiere_id = Column(Integer, ForeignKey("matieres.id", ondelete="SET NULL"), nullable=True)
+    uploaded_by = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    groupes = relationship("Groupe", secondary=support_groupe, lazy="selectin")
+    matiere = relationship("Matiere", lazy="joined")

@@ -4,3 +4,7 @@ __pycache__/
 *.db
 node_modules/
 dist/
+uploads/
+AUDIT_REPORT.md
+Cahier_des_charges_Smart_University_Timetable_PFE.docx
+Scrum_Plan_Smart_University_Timetable.docx
