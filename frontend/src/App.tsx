@@ -10,6 +10,7 @@ import NeedsPage from "./NeedsPage";
 import CalendarPage from "./CalendarPage";
 import AuditPage from "./AuditPage";
 import SupportsPage from "./SupportsPage";
+import MessagesPage from "./MessagesPage";
 
 /** Redirects to /login if not authenticated. Renders <Layout /> (which has <Outlet />) otherwise. */
 function RequireAuth() {
@@ -51,6 +52,7 @@ function AppRoutes() {
         <Route index element={<DashboardPage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="supports" element={<SupportsPage />} />
+        <Route path="messages" element={<MessagesPage />} />
         <Route element={<RequireStaff />}>
           <Route path="academic" element={<AcademicPage />} />
           <Route path="needs" element={<NeedsPage />} />

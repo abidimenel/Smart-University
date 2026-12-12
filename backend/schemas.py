@@ -227,6 +227,38 @@ class SupportRead(BaseModel):
         )
 
 
+# --- Messaging ---
+
+class MessageCreate(BaseModel):
+    recipient_id: int | None = None
+    groupe_id: int | None = None
+    content: str = Field(min_length=1, max_length=1000)
+
+
+class MessageRead(BaseModel):
+    id: int
+    sender_id: int
+    sender_name: str
+    sender_role: str
+    recipient_id: int | None
+    groupe_id: int | None
+    content: str
+    created_at: datetime
+
+    @classmethod
+    def from_orm_enriched(cls, m):
+        return cls(
+            id=m.id,
+            sender_id=m.sender_id,
+            sender_name=m.sender.full_name,
+            sender_role=m.sender.role,
+            recipient_id=m.recipient_id,
+            groupe_id=m.groupe_id,
+            content=m.content,
+            created_at=m.created_at,
+        )
+
+
 class CreneauRead(CreneauIn):
     id: int
     model_config = ConfigDict(from_attributes=True)
@@ -380,6 +412,38 @@ class SupportRead(BaseModel):
         )
 
 
+# --- Messaging ---
+
+class MessageCreate(BaseModel):
+    recipient_id: int | None = None
+    groupe_id: int | None = None
+    content: str = Field(min_length=1, max_length=1000)
+
+
+class MessageRead(BaseModel):
+    id: int
+    sender_id: int
+    sender_name: str
+    sender_role: str
+    recipient_id: int | None
+    groupe_id: int | None
+    content: str
+    created_at: datetime
+
+    @classmethod
+    def from_orm_enriched(cls, m):
+        return cls(
+            id=m.id,
+            sender_id=m.sender_id,
+            sender_name=m.sender.full_name,
+            sender_role=m.sender.role,
+            recipient_id=m.recipient_id,
+            groupe_id=m.groupe_id,
+            content=m.content,
+            created_at=m.created_at,
+        )
+
+
 class DispoEnseignantRead(DispoEnseignantIn):
     id: int
     model_config = ConfigDict(from_attributes=True)
@@ -530,4 +594,36 @@ class SupportRead(BaseModel):
             groupe_ids=[g.id for g in s.groupes],
             groupe_noms=[g.nom for g in s.groupes],
             created_at=s.created_at,
+        )
+
+
+# --- Messaging ---
+
+class MessageCreate(BaseModel):
+    recipient_id: int | None = None
+    groupe_id: int | None = None
+    content: str = Field(min_length=1, max_length=1000)
+
+
+class MessageRead(BaseModel):
+    id: int
+    sender_id: int
+    sender_name: str
+    sender_role: str
+    recipient_id: int | None
+    groupe_id: int | None
+    content: str
+    created_at: datetime
+
+    @classmethod
+    def from_orm_enriched(cls, m):
+        return cls(
+            id=m.id,
+            sender_id=m.sender_id,
+            sender_name=m.sender.full_name,
+            sender_role=m.sender.role,
+            recipient_id=m.recipient_id,
+            groupe_id=m.groupe_id,
+            content=m.content,
+            created_at=m.created_at,
         )

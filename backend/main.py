@@ -16,6 +16,7 @@ from routes_resources import router as resources_router
 from routes_planning import router as planning_router
 from routes_ops import router as ops_router
 from routes_supports import router as supports_router
+from routes_messages import router as messages_router
 
 
 @asynccontextmanager
@@ -24,6 +25,7 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     with Session(engine) as db:
         db.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS groupe_id INTEGER REFERENCES groupes(id) ON DELETE SET NULL"))
+        db.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT FALSE"))
         db.execute(text("CREATE INDEX IF NOT EXISTS ix_seances_jour_debut ON seances (jour, heure_debut)"))
         db.execute(text("CREATE INDEX IF NOT EXISTS ix_seances_statut ON seances (statut)"))
         db.commit()
@@ -57,3 +59,4 @@ app.include_router(resources_router)
 app.include_router(planning_router)
 app.include_router(ops_router)
 app.include_router(supports_router)
+app.include_router(messages_router)

@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   School,
   Users,
   X,
@@ -30,6 +31,7 @@ const NAV_LINKS = [
   { to: "/", label: "Accueil", icon: LayoutDashboard, roles: ["admin", "responsable", "enseignant", "etudiant"] },
   { to: "/calendar", label: "Emploi du temps", icon: Calendar, roles: ["admin", "responsable", "enseignant", "etudiant"] },
   { to: "/supports", label: "Supports", icon: BookOpen, roles: ["admin", "responsable", "enseignant", "etudiant"] },
+  { to: "/messages", label: "Messages", icon: MessageSquare, roles: ["admin", "responsable", "enseignant", "etudiant"] },
   { to: "/academic", label: "Structure", icon: Building2, roles: ["admin", "responsable"] },
   { to: "/resources", label: "Ressources", icon: School, roles: ["admin", "responsable", "enseignant"] },
   { to: "/needs", label: "Besoins", icon: ClipboardList, roles: ["admin", "responsable"] },
@@ -43,9 +45,52 @@ export default function Layout() {
   const [notifs, setNotifs] = useState<Notif[]>([]);
   const [openBell, setOpenBell] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unreadKeys, setUnreadKeys] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("unread_msg_keys") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [toast, setToast] = useState<{ title: string; body: string; to?: string } | null>(null);
+
+  const syncUnreadFromStorage = () => {
+    try {
+      setUnreadKeys(JSON.parse(localStorage.getItem("unread_msg_keys") || "[]"));
+    } catch {
+      setUnreadKeys([]);
+    }
+  };
+
+  const addUnreadKey = (key: string) => {
+    try {
+      const cur: string[] = JSON.parse(localStorage.getItem("unread_msg_keys") || "[]");
+      if (!cur.includes(key)) {
+        const next = [...cur, key];
+        localStorage.setItem("unread_msg_keys", JSON.stringify(next));
+        setUnreadKeys(next);
+        window.dispatchEvent(new Event("unread-updated"));
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const showToast = (title: string, body: string, to?: string) => {
+    setToast({ title, body, to });
+    setTimeout(() => setToast((t) => (t?.body === body ? null : t)), 4000);
+  };
+
+  useEffect(() => {
+    window.addEventListener("unread-updated", syncUnreadFromStorage);
+    return () => window.removeEventListener("unread-updated", syncUnreadFromStorage);
+  }, []);
 
   useEffect(() => {
     api.get("/notifications").then((r) => setNotifs(r.data));
+    api.get("/messages/unread").then((r) => {
+      (r.data.sender_ids || []).forEach((id: number) => addUnreadKey(`u-${id}`));
+    });
 
     const token = localStorage.getItem("access_token");
     if (!token) return;
@@ -53,8 +98,18 @@ export default function Layout() {
     const ws = new WebSocket(`${proto}//${location.host}/api/ws/notifications?token=${token}`);
     ws.onmessage = (ev) => {
       try {
-        const item: Notif = JSON.parse(ev.data);
-        setNotifs((prev) => [item, ...prev]);
+        const item = JSON.parse(ev.data);
+        if (item.event === "message") {
+          if (item.sender_id !== user?.id) {
+            const key = item.groupe_id ? `g-${item.groupe_id}` : `u-${item.sender_id}`;
+            addUnreadKey(key);
+            showToast(`Message de ${item.sender_name}`, item.content, "/messages");
+          }
+          window.dispatchEvent(new CustomEvent("ws-message", { detail: item }));
+        } else {
+          setNotifs((prev) => [item, ...prev]);
+          showToast(item.titre, item.message);
+        }
       } catch {
         // ignore malformed frames
       }
@@ -104,7 +159,10 @@ export default function Layout() {
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                {l.label}
+                <span className="flex-1">{l.label}</span>
+                {l.to === "/messages" && unreadKeys.length > 0 && (
+                  <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" />
+                )}
               </Link>
             );
           })}
@@ -180,6 +238,27 @@ export default function Layout() {
           <Outlet />
         </div>
       </main>
+
+      {toast && (
+        <div className="fixed bottom-4 right-4 z-50 w-80 bg-[#1a237e] text-white p-3.5 rounded-lg shadow-xl text-xs space-y-1">
+          <div className="flex justify-between items-start gap-2">
+            <strong className="text-sm">{toast.title}</strong>
+            <button onClick={() => setToast(null)} className="opacity-75 hover:opacity-100 cursor-pointer">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <p className="opacity-90 truncate">{toast.body}</p>
+          {toast.to && (
+            <Link
+              to={toast.to}
+              onClick={() => setToast(null)}
+              className="inline-block underline text-indigo-200 mt-1"
+            >
+              Ouvrir →
+            </Link>
+          )}
+        </div>
+      )}
     </div>
   );
 }

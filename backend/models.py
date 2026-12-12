@@ -274,3 +274,19 @@ class SupportCours(Base):
 
     groupes = relationship("Groupe", secondary=support_groupe, lazy="selectin")
     matiere = relationship("Matiere", lazy="joined")
+
+
+# --- Messaging (Private 1-to-1 & Class Channels) ---
+
+class Message(Base):
+    __tablename__ = "messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    sender_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    recipient_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    groupe_id = Column(Integer, ForeignKey("groupes.id", ondelete="CASCADE"), nullable=True, index=True)
+    content = Column(String(1000), nullable=False)
+    is_read = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    sender = relationship("User", foreign_keys=[sender_id], lazy="joined")
