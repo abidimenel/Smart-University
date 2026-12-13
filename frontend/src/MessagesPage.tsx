@@ -138,7 +138,6 @@ export default function MessagesPage() {
             ) : (
               groupes.map((g) => (
                 <button
-                <button
                   key={`g-${g.id}`}
                   onClick={() => setTarget({ kind: "groupe", id: g.id, label: g.nom })}
                   className={`w-full text-left px-3 py-2 rounded-md text-sm flex justify-between items-center cursor-pointer ${

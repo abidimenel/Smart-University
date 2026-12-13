@@ -26,6 +26,7 @@ async def lifespan(app: FastAPI):
     with Session(engine) as db:
         db.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS groupe_id INTEGER REFERENCES groupes(id) ON DELETE SET NULL"))
         db.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT FALSE"))
+        db.execute(text("ALTER TABLE supports_cours ADD COLUMN IF NOT EXISTS folder_id INTEGER REFERENCES support_folders(id) ON DELETE CASCADE"))
         db.execute(text("CREATE INDEX IF NOT EXISTS ix_seances_jour_debut ON seances (jour, heure_debut)"))
         db.execute(text("CREATE INDEX IF NOT EXISTS ix_seances_statut ON seances (statut)"))
         db.commit()

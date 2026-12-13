@@ -261,6 +261,29 @@ support_groupe = Table(
 )
 
 
+class SupportSpace(Base):
+    __tablename__ = "support_spaces"
+
+    id = Column(Integer, primary_key=True, index=True)
+    matiere_id = Column(Integer, ForeignKey("matieres.id", ondelete="CASCADE"), nullable=False)
+    groupe_id = Column(Integer, ForeignKey("groupes.id", ondelete="CASCADE"), nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    matiere = relationship("Matiere", lazy="joined")
+    groupe = relationship("Groupe", lazy="joined")
+    folders = relationship("SupportFolder", cascade="all, delete-orphan", lazy="selectin")
+
+
+class SupportFolder(Base):
+    __tablename__ = "support_folders"
+
+    id = Column(Integer, primary_key=True, index=True)
+    space_id = Column(Integer, ForeignKey("support_spaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    nom = Column(String(100), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
 class SupportCours(Base):
     __tablename__ = "supports_cours"
 
@@ -269,6 +292,7 @@ class SupportCours(Base):
     filename = Column(String(255), nullable=False)
     stored_name = Column(String(255), nullable=False)
     matiere_id = Column(Integer, ForeignKey("matieres.id", ondelete="SET NULL"), nullable=True)
+    folder_id = Column(Integer, ForeignKey("support_folders.id", ondelete="CASCADE"), nullable=True, index=True)
     uploaded_by = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 

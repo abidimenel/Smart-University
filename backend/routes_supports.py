@@ -1,14 +1,15 @@
-"""Upload & download of course files (Word, PDF, PowerPoint) per class."""
+"""Course spaces (per subject & class), folders, and file upload/download."""
 
 from pathlib import Path
 import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from auth import get_current_user, require_teacher_or_staff
 from database import get_db, get_or_404
-from models import Groupe, SupportCours, User
+from models import Groupe, SupportCours, SupportFolder, SupportSpace, User
 from routes_ops import log_action
 from schemas import SupportRead
 
@@ -20,9 +21,102 @@ ALLOWED_EXTS = {".pdf", ".doc", ".docx", ".ppt", ".pptx"}
 MAX_BYTES = 20 * 1024 * 1024  # 20 MB
 
 
+class SpaceCreate(BaseModel):
+    matiere_id: int
+    groupe_id: int
+
+
+class FolderCreate(BaseModel):
+    nom: str = Field(min_length=1, max_length=100)
+
+
+def _space_dict(sp: SupportSpace) -> dict:
+    return {
+        "id": sp.id,
+        "matiere_id": sp.matiere_id,
+        "matiere_nom": sp.matiere.nom,
+        "groupe_id": sp.groupe_id,
+        "groupe_nom": sp.groupe.nom,
+        "created_by": sp.created_by,
+        "folders": [{"id": f.id, "nom": f.nom} for f in sorted(sp.folders, key=lambda x: x.id)],
+    }
+
+
+@router.get("/spaces")
+def list_spaces(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    q = db.query(SupportSpace)
+    if user.role == "etudiant":
+        if not user.groupe_id:
+            return []
+        q = q.filter(SupportSpace.groupe_id == user.groupe_id)
+    elif user.role == "enseignant":
+        q = q.filter(SupportSpace.created_by == user.id)
+    return [_space_dict(sp) for sp in q.order_by(SupportSpace.id).all()]
+
+
+@router.post("/spaces", status_code=201)
+def create_space(
+    body: SpaceCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_teacher_or_staff),
+):
+    existing = (
+        db.query(SupportSpace)
+        .filter(SupportSpace.matiere_id == body.matiere_id, SupportSpace.groupe_id == body.groupe_id)
+        .first()
+    )
+    if existing:
+        raise HTTPException(409, "Cet espace existe déjà pour cette matière et cette classe")
+
+    sp = SupportSpace(matiere_id=body.matiere_id, groupe_id=body.groupe_id, created_by=user.id)
+    db.add(sp)
+    db.flush()
+    db.add(SupportFolder(space_id=sp.id, nom="Général"))
+    db.commit()
+    db.refresh(sp)
+    return _space_dict(sp)
+
+
+@router.post("/spaces/{space_id}/folders", status_code=201)
+def create_folder(
+    space_id: int,
+    body: FolderCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_teacher_or_staff),
+):
+    sp = get_or_404(db, SupportSpace, space_id)
+    if user.role == "enseignant" and sp.created_by != user.id:
+        raise HTTPException(403, "Accès refusé")
+    f = SupportFolder(space_id=sp.id, nom=body.nom.strip())
+    db.add(f)
+    db.commit()
+    db.refresh(f)
+    return {"id": f.id, "nom": f.nom}
+
+
+@router.delete("/folders/{folder_id}", status_code=204)
+def delete_folder(
+    folder_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_teacher_or_staff),
+):
+    f = get_or_404(db, SupportFolder, folder_id)
+    sp = get_or_404(db, SupportSpace, f.space_id)
+    if user.role == "enseignant" and sp.created_by != user.id:
+        raise HTTPException(403, "Accès refusé")
+    db.delete(f)
+    db.commit()
+
+
 @router.get("", response_model=list[SupportRead])
-def list_supports(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def list_supports(
+    folder_id: int | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     q = db.query(SupportCours)
+    if folder_id is not None:
+        q = q.filter(SupportCours.folder_id == folder_id)
     if user.role == "etudiant":
         if not user.groupe_id:
             return []
@@ -35,8 +129,9 @@ def list_supports(db: Session = Depends(get_db), user: User = Depends(get_curren
 @router.post("", response_model=SupportRead, status_code=201)
 async def upload_support(
     titre: str = Form(..., min_length=2, max_length=150),
-    groupe_ids: str = Form(...),  # comma-separated group IDs, e.g. "1,2"
+    groupe_ids: str = Form(...),
     matiere_id: int | None = Form(None),
+    folder_id: int | None = Form(None),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     user: User = Depends(require_teacher_or_staff),
@@ -64,6 +159,7 @@ async def upload_support(
         filename=Path(file.filename or stored_name).name,
         stored_name=stored_name,
         matiere_id=matiere_id,
+        folder_id=folder_id,
         uploaded_by=user.id,
         groupes=db.query(Groupe).filter(Groupe.id.in_(gids)).all(),
     )
