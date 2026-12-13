@@ -267,11 +267,14 @@ class SupportSpace(Base):
     id = Column(Integer, primary_key=True, index=True)
     matiere_id = Column(Integer, ForeignKey("matieres.id", ondelete="CASCADE"), nullable=False)
     groupe_id = Column(Integer, ForeignKey("groupes.id", ondelete="CASCADE"), nullable=False)
+    enseignant_id = Column(Integer, ForeignKey("enseignants.id", ondelete="SET NULL"), nullable=True)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    active_call_room = Column(String(120), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     matiere = relationship("Matiere", lazy="joined")
     groupe = relationship("Groupe", lazy="joined")
+    enseignant = relationship("Enseignant", lazy="joined")
     folders = relationship("SupportFolder", cascade="all, delete-orphan", lazy="selectin")
 
 
@@ -309,6 +312,7 @@ class Message(Base):
     sender_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     recipient_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     groupe_id = Column(Integer, ForeignKey("groupes.id", ondelete="CASCADE"), nullable=True, index=True)
+    space_id = Column(Integer, ForeignKey("support_spaces.id", ondelete="CASCADE"), nullable=True, index=True)
     content = Column(String(1000), nullable=False)
     is_read = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

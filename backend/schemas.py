@@ -231,7 +231,7 @@ class SupportRead(BaseModel):
 
 class MessageCreate(BaseModel):
     recipient_id: int | None = None
-    groupe_id: int | None = None
+    space_id: int | None = None
     content: str = Field(min_length=1, max_length=1000)
 
 
@@ -241,7 +241,7 @@ class MessageRead(BaseModel):
     sender_name: str
     sender_role: str
     recipient_id: int | None
-    groupe_id: int | None
+    space_id: int | None
     content: str
     created_at: datetime
 
@@ -253,7 +253,7 @@ class MessageRead(BaseModel):
             sender_name=m.sender.full_name,
             sender_role=m.sender.role,
             recipient_id=m.recipient_id,
-            groupe_id=m.groupe_id,
+            space_id=m.space_id,
             content=m.content,
             created_at=m.created_at,
         )
@@ -416,7 +416,7 @@ class SupportRead(BaseModel):
 
 class MessageCreate(BaseModel):
     recipient_id: int | None = None
-    groupe_id: int | None = None
+    space_id: int | None = None
     content: str = Field(min_length=1, max_length=1000)
 
 
@@ -426,7 +426,7 @@ class MessageRead(BaseModel):
     sender_name: str
     sender_role: str
     recipient_id: int | None
-    groupe_id: int | None
+    space_id: int | None
     content: str
     created_at: datetime
 
@@ -438,7 +438,7 @@ class MessageRead(BaseModel):
             sender_name=m.sender.full_name,
             sender_role=m.sender.role,
             recipient_id=m.recipient_id,
-            groupe_id=m.groupe_id,
+            space_id=m.space_id,
             content=m.content,
             created_at=m.created_at,
         )
@@ -601,7 +601,7 @@ class SupportRead(BaseModel):
 
 class MessageCreate(BaseModel):
     recipient_id: int | None = None
-    groupe_id: int | None = None
+    space_id: int | None = None
     content: str = Field(min_length=1, max_length=1000)
 
 
@@ -611,7 +611,7 @@ class MessageRead(BaseModel):
     sender_name: str
     sender_role: str
     recipient_id: int | None
-    groupe_id: int | None
+    space_id: int | None
     content: str
     created_at: datetime
 
@@ -623,7 +623,7 @@ class MessageRead(BaseModel):
             sender_name=m.sender.full_name,
             sender_role=m.sender.role,
             recipient_id=m.recipient_id,
-            groupe_id=m.groupe_id,
+            space_id=m.space_id,
             content=m.content,
             created_at=m.created_at,
         )

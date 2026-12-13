@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from auth import get_current_user, require_admin
 from config import settings
 from database import SessionLocal, get_db
-from models import AuditLog, Notification, User
+from models import AuditLog, Notification, SupportSpace, User
 from schemas import AuditLogRead, NotificationRead
 
 router = APIRouter(prefix="/api", tags=["ops"])
@@ -95,8 +95,24 @@ async def ws_notifications(ws: WebSocket, token: str = Query(...)):
     await ws_manager.connect(user_id, ws)
     try:
         while True:
-            await ws.receive_text()
+            data = await ws.receive_json()
+            # Relay real-time whiteboard strokes to channel members
+            if data.get("event") in ("draw", "clear_board") and data.get("space_id"):
+                with SessionLocal() as db:
+                    sp = db.get(SupportSpace, int(data["space_id"]))
+                    if sp:
+                        targets = {
+                            uid
+                            for (uid,) in db.query(User.id).filter(User.groupe_id == sp.groupe_id).all()
+                        } | {sp.created_by}
+                        if sp.enseignant and sp.enseignant.user_id:
+                            targets.add(sp.enseignant.user_id)
+                        for uid in targets:
+                            if uid != user_id:
+                                await ws_manager.push(uid, data)
     except WebSocketDisconnect:
+        ws_manager.disconnect(user_id, ws)
+    except Exception:
         ws_manager.disconnect(user_id, ws)
 
 

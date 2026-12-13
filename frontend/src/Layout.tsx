@@ -101,11 +101,15 @@ export default function Layout() {
         const item = JSON.parse(ev.data);
         if (item.event === "message") {
           if (item.sender_id !== user?.id) {
-            const key = item.groupe_id ? `g-${item.groupe_id}` : `u-${item.sender_id}`;
+            const key = item.space_id ? `s-${item.space_id}` : `u-${item.sender_id}`;
             addUnreadKey(key);
             showToast(`Message de ${item.sender_name}`, item.content, "/messages");
           }
           window.dispatchEvent(new CustomEvent("ws-message", { detail: item }));
+        } else if (item.event === "call") {
+          window.dispatchEvent(new CustomEvent("ws-call", { detail: item }));
+        } else if (item.event === "draw" || item.event === "clear_board") {
+          window.dispatchEvent(new CustomEvent("ws-board", { detail: item }));
         } else {
           setNotifs((prev) => [item, ...prev]);
           showToast(item.titre, item.message);
@@ -114,7 +118,16 @@ export default function Layout() {
         // ignore malformed frames
       }
     };
-    return () => ws.close();
+    const onSend = (ev: Event) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify((ev as CustomEvent).detail));
+      }
+    };
+    window.addEventListener("ws-send", onSend);
+    return () => {
+      window.removeEventListener("ws-send", onSend);
+      ws.close();
+    };
   }, []);
 
   const unread = notifs.filter((n) => !n.is_read).length;

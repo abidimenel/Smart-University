@@ -36,6 +36,7 @@ interface SupportItem {
 
 export default function SupportsPage() {
   const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const canEdit = user && ["admin", "responsable", "enseignant"].includes(user.role);
 
   const [spaces, setSpaces] = useState<SpaceItem[]>([]);
@@ -45,11 +46,12 @@ export default function SupportsPage() {
 
   const [groupes, setGroupes] = useState<any[]>([]);
   const [matieres, setMatieres] = useState<any[]>([]);
+  const [enseignants, setEnseignants] = useState<any[]>([]);
   const [showSpaceModal, setShowSpaceModal] = useState(false);
   const [showFolderModal, setShowFolderModal] = useState(false);
   const [showFileModal, setShowFileModal] = useState(false);
 
-  const [spaceForm, setSpaceForm] = useState({ matiere_id: "", groupe_id: "" });
+  const [spaceForm, setSpaceForm] = useState({ matiere_id: "", groupe_id: "", enseignant_id: "" });
   const [folderName, setFolderName] = useState("");
   const [fileForm, setFileForm] = useState({ titre: "", file: null as File | null });
   const [error, setError] = useState("");
@@ -64,13 +66,18 @@ export default function SupportsPage() {
 
   useEffect(() => {
     loadSpaces();
-    if (canEdit) {
-      Promise.all([api.get("/academic/groupes"), api.get("/academic/matieres")]).then(([g, m]) => {
+    if (isAdmin) {
+      Promise.all([
+        api.get("/academic/groupes"),
+        api.get("/academic/matieres"),
+        api.get("/resources/enseignants"),
+      ]).then(([g, m, e]) => {
         setGroupes(g.data);
         setMatieres(m.data);
+        setEnseignants(e.data);
       });
     }
-  }, [canEdit]);
+  }, [isAdmin]);
 
   useEffect(() => {
     if (!activeFolder) {
@@ -87,6 +94,7 @@ export default function SupportsPage() {
       const { data } = await api.post("/supports/spaces", {
         matiere_id: Number(spaceForm.matiere_id),
         groupe_id: Number(spaceForm.groupe_id),
+        enseignant_id: spaceForm.enseignant_id ? Number(spaceForm.enseignant_id) : null,
       });
       setShowSpaceModal(false);
       await loadSpaces(data.id);
@@ -161,20 +169,20 @@ export default function SupportsPage() {
       <h2 className="text-xl font-semibold text-[#1a237e]">Espaces de cours & Supports</h2>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 min-h-[70vh]">
-        {/* Left: Dark Teams-style channel list */}
-        <div className="bg-[#1f1f1f] text-neutral-200 rounded-xl p-3 flex flex-col space-y-2">
-          <div className="flex items-center justify-between px-2 py-1 text-xs font-semibold text-neutral-300">
+        {/* Left: Channel list */}
+        <div className="bg-white border border-neutral-200 shadow-sm text-neutral-800 rounded-xl p-3 flex flex-col space-y-2">
+          <div className="flex items-center justify-between px-2 py-1 text-xs font-semibold text-neutral-500">
             <span className="flex items-center gap-1">
               <ChevronDown className="w-3.5 h-3.5" /> Canaux principaux
             </span>
-            {canEdit && (
+            {isAdmin && (
               <button
                 onClick={() => {
                   setError("");
                   setShowSpaceModal(true);
                 }}
                 title="Créer un espace matière"
-                className="p-1 rounded hover:bg-white/10 text-neutral-300 cursor-pointer"
+                className="p-1 rounded hover:bg-neutral-100 text-[#1a237e] cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -183,7 +191,7 @@ export default function SupportsPage() {
 
           <div className="space-y-0.5 overflow-y-auto">
             {spaces.length === 0 && (
-              <p className="text-xs text-neutral-500 px-2 py-3">Aucun espace créé.</p>
+              <p className="text-xs text-neutral-400 px-2 py-3">Aucun espace créé.</p>
             )}
             {spaces.map((sp) => {
               const active = activeSpace?.id === sp.id;
@@ -195,14 +203,14 @@ export default function SupportsPage() {
                     setActiveFolder(sp.folders[0] || null);
                   }}
                   className={`w-full text-left px-3 py-2 rounded-md text-sm flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                    active ? "bg-white/12 text-white font-medium" : "text-neutral-300 hover:bg-white/5"
+                    active ? "bg-[#1a237e] text-white font-medium" : "text-neutral-700 hover:bg-neutral-100"
                   }`}
                 >
                   <div className="min-w-0">
                     <div className="truncate">{sp.matiere_nom}</div>
-                    <div className="text-[11px] text-neutral-400 truncate">{sp.groupe_nom}</div>
+                    <div className={`text-[11px] truncate ${active ? "text-indigo-200" : "text-neutral-500"}`}>{sp.groupe_nom}</div>
                   </div>
-                  <Lock className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                  <Lock className={`w-3.5 h-3.5 shrink-0 ${active ? "text-indigo-200" : "text-neutral-400"}`} />
                 </button>
               );
             })}
@@ -353,6 +361,17 @@ export default function SupportsPage() {
               <option value="">-- Classe --</option>
               {groupes.map((g) => (
                 <option key={g.id} value={g.id}>{g.nom}</option>
+              ))}
+            </select>
+            <select
+              value={spaceForm.enseignant_id}
+              onChange={(e) => setSpaceForm({ ...spaceForm, enseignant_id: e.target.value })}
+              required
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md text-sm bg-white"
+            >
+              <option value="">-- Enseignant --</option>
+              {enseignants.map((e) => (
+                <option key={e.id} value={e.id}>{e.prenom} {e.nom}</option>
               ))}
             </select>
             {error && <div className="text-sm text-red-700 bg-red-50 px-3 py-2 rounded-md">{error}</div>}

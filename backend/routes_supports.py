@@ -5,11 +5,12 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from auth import get_current_user, require_teacher_or_staff
+from auth import get_current_user, require_admin, require_teacher_or_staff
 from database import get_db, get_or_404
-from models import Groupe, SupportCours, SupportFolder, SupportSpace, User
+from models import Enseignant, Groupe, SupportCours, SupportFolder, SupportSpace, User
 from routes_ops import log_action
 from schemas import SupportRead
 
@@ -24,10 +25,26 @@ MAX_BYTES = 20 * 1024 * 1024  # 20 MB
 class SpaceCreate(BaseModel):
     matiere_id: int
     groupe_id: int
+    enseignant_id: int | None = None
 
 
 class FolderCreate(BaseModel):
     nom: str = Field(min_length=1, max_length=100)
+
+
+def _teacher_for_user(db: Session, user: User) -> Enseignant | None:
+    return (
+        db.query(Enseignant)
+        .filter(or_(Enseignant.user_id == user.id, Enseignant.email == user.email))
+        .first()
+    )
+
+
+def _owns_space(db: Session, user: User, sp: SupportSpace) -> bool:
+    if user.role in ("admin", "responsable"):
+        return True
+    ens = _teacher_for_user(db, user)
+    return sp.created_by == user.id or (ens is not None and sp.enseignant_id == ens.id)
 
 
 def _space_dict(sp: SupportSpace) -> dict:
@@ -37,6 +54,7 @@ def _space_dict(sp: SupportSpace) -> dict:
         "matiere_nom": sp.matiere.nom,
         "groupe_id": sp.groupe_id,
         "groupe_nom": sp.groupe.nom,
+        "enseignant_id": sp.enseignant_id,
         "created_by": sp.created_by,
         "folders": [{"id": f.id, "nom": f.nom} for f in sorted(sp.folders, key=lambda x: x.id)],
     }
@@ -50,7 +68,10 @@ def list_spaces(db: Session = Depends(get_db), user: User = Depends(get_current_
             return []
         q = q.filter(SupportSpace.groupe_id == user.groupe_id)
     elif user.role == "enseignant":
-        q = q.filter(SupportSpace.created_by == user.id)
+        ens = _teacher_for_user(db, user)
+        q = q.filter(
+            or_(SupportSpace.created_by == user.id, SupportSpace.enseignant_id == (ens.id if ens else -1))
+        )
     return [_space_dict(sp) for sp in q.order_by(SupportSpace.id).all()]
 
 
@@ -58,7 +79,7 @@ def list_spaces(db: Session = Depends(get_db), user: User = Depends(get_current_
 def create_space(
     body: SpaceCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_teacher_or_staff),
+    user: User = Depends(require_admin),
 ):
     existing = (
         db.query(SupportSpace)
@@ -68,7 +89,12 @@ def create_space(
     if existing:
         raise HTTPException(409, "Cet espace existe déjà pour cette matière et cette classe")
 
-    sp = SupportSpace(matiere_id=body.matiere_id, groupe_id=body.groupe_id, created_by=user.id)
+    sp = SupportSpace(
+        matiere_id=body.matiere_id,
+        groupe_id=body.groupe_id,
+        enseignant_id=body.enseignant_id,
+        created_by=user.id,
+    )
     db.add(sp)
     db.flush()
     db.add(SupportFolder(space_id=sp.id, nom="Général"))
@@ -85,7 +111,7 @@ def create_folder(
     user: User = Depends(require_teacher_or_staff),
 ):
     sp = get_or_404(db, SupportSpace, space_id)
-    if user.role == "enseignant" and sp.created_by != user.id:
+    if not _owns_space(db, user, sp):
         raise HTTPException(403, "Accès refusé")
     f = SupportFolder(space_id=sp.id, nom=body.nom.strip())
     db.add(f)
@@ -102,7 +128,7 @@ def delete_folder(
 ):
     f = get_or_404(db, SupportFolder, folder_id)
     sp = get_or_404(db, SupportSpace, f.space_id)
-    if user.role == "enseignant" and sp.created_by != user.id:
+    if not _owns_space(db, user, sp):
         raise HTTPException(403, "Accès refusé")
     db.delete(f)
     db.commit()
