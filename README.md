@@ -1,68 +1,60 @@
-# Smart University Timetable — iTeam University (PFE 2026–2027)
+# Smart University Timetable — Cloud-Native Platform
 
-Plateforme web de gestion, génération automatique (Google OR-Tools) et consultation d'emplois du temps universitaires.
-
-**Réalisé par :** Abdrahmen Bouzaine & Menel Abidi
+Plateforme web de gestion et d'optimisation d'emplois du temps universitaires (Google OR-Tools), avec espaces de cours, messagerie temps réel (WebSockets), visioconférence + tableau blanc collaboratif et stockage objet S3.
 
 ---
+
+## Architecture Cloud (DigitalOcean + GitHub Student Pack)
+
+```mermaid
+flowchart LR
+    User["Navigateur (HTTPS / WSS)"] -->|DNS .me| Caddy["Caddy Reverse Proxy (Let's Encrypt TLS)"]
+    Caddy -->|/| FE["Frontend React + Nginx (ghcr.io)"]
+    Caddy -->|/api/* & /api/ws| BE["Backend FastAPI + OR-Tools (ghcr.io)"]
+    BE -->|SQLAlchemy| PG[("Managed PostgreSQL")]
+    BE -->|boto3| S3[("DigitalOcean Spaces (S3)")]
+    GH["GitHub Actions CI/CD"] -->|Build & Push| GHCR["ghcr.io"]
+    GH -->|SSH Deploy| Caddy
+```
 
 ## Stack technique
 
-- **Backend :** Python 3.13, FastAPI, SQLAlchemy 2, PostgreSQL 18, Google OR-Tools, `openpyxl`, `fpdf2`, WebSockets natifs, JWT (`python-jose` + `bcrypt`).
-- **Frontend :** React 18, TypeScript, Vite, Tailwind CSS v4, React Router v6, Axios.
+- **Backend :** Python 3.13, FastAPI, SQLAlchemy 2, PostgreSQL, Google OR-Tools (CP-SAT), `openpyxl`, `fpdf2`, `boto3` (S3), WebSockets natifs, JWT (`bcrypt`).
+- **Frontend :** React 18, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, Jitsi Meet iframe + Canvas Whiteboard.
+- **Cloud & DevOps :** Docker, Docker Compose, Caddy (Auto-HTTPS), GitHub Actions + GHCR, Terraform (DigitalOcean).
 
 ---
 
-## Lancement rapide (Développement local)
-
-1. **Configurer l'environnement backend :**
-   ```powershell
-   cd backend
-   copy .env.example .env
-   # Adapter DATABASE_URL (port, mot de passe) et SECRET_KEY dans .env
-   pip install -r requirements.txt
-   C:\Python313\python.exe -m uvicorn main:app --reload
-   ```
-   API & Swagger : `http://127.0.0.1:8000/docs`
-
-2. **Lancer le frontend :**
-   ```powershell
-   cd frontend
-   npm install
-   npm run dev
-   ```
-   Application : `http://localhost:5173`
-
-3. **Compte administrateur par défaut :**
-   - Email : `admin@iteam.tn`
-   - Mot de passe : valeur de `ADMIN_PASSWORD` (`admin123` par défaut — à changer en production).
-
----
-
-## Déploiement Docker (Production)
+## Lancement local (Développement)
 
 ```powershell
-# Définir SECRET_KEY et POSTGRES_PASSWORD dans votre environnement ou un .env racine
-docker compose up -d --build
-```
-- Frontend Nginx : `http://localhost` (proxy `/api` et `/api/ws` vers le backend)
-- Backend FastAPI : `http://localhost:8000`
-
----
-
-## Sauvegarde PostgreSQL
-
-```powershell
-.\backup_db.ps1
-```
-Génère un dump SQL horodaté dans `.\backups\timetable_YYYYMMDD_HHmmss.sql`.
-
----
-
-## Tests automatisés
-
-```powershell
+# Backend
 cd backend
-C:\Python313\python.exe test_api.py
+copy .env.example .env
+pip install -r requirements.txt
+C:\Python313\python.exe -m uvicorn main:app --reload
+
+# Frontend (2e terminal)
+cd frontend
+npm install
+npm run dev
 ```
-Couvre de bout en bout les Sprints 1 à 9 (Auth/RBAC, Structure académique, Ressources, Besoins, Planification manuelle & conflits, Brouillons, OR-Tools, Publication, Portail Étudiant, Notifications REST + WebSocket, Exports Excel/PDF, Audit).
+*(Sans variables `S3_*`, les supports de cours sont stockés localement dans `backend/uploads/`.)*
+
+---
+
+## Déploiement Cloud (Terraform + GitHub Actions)
+
+1. **Provisionner l'infra DigitalOcean (`terraform/`) :**
+   ```bash
+   cd terraform
+   terraform init
+   terraform apply -var="do_token=..." -var="ssh_key_fingerprint=..."
+   ```
+2. **Configurer le serveur (`/opt/smart-timetable`) :**
+   - Copier `docker-compose.prod.yml`, `Caddyfile` et créer `.env.prod` (`DATABASE_URL`, `SECRET_KEY`, `CORS_ORIGINS`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`).
+   - Pointer ton domaine `.me` (Namecheap) vers `droplet_ip`.
+3. **Secrets GitHub Actions (`Settings → Secrets`) :**
+   - `DEPLOY_HOST` = IP du Droplet
+   - `DEPLOY_SSH_KEY` = clé privée SSH
+   - Chaque `git push` sur `main` teste, build, pousse sur `ghcr.io` et redéploie automatiquement.

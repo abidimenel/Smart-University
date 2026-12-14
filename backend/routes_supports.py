@@ -2,13 +2,15 @@
 
 from pathlib import Path
 import uuid
+import boto3
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from auth import get_current_user, require_admin, require_teacher_or_staff
+from config import settings
 from database import get_db, get_or_404
 from models import Enseignant, Groupe, SupportCours, SupportFolder, SupportSpace, User
 from routes_ops import log_action
@@ -20,6 +22,17 @@ UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 ALLOWED_EXTS = {".pdf", ".doc", ".docx", ".ppt", ".pptx"}
 MAX_BYTES = 20 * 1024 * 1024  # 20 MB
+
+
+def _s3_client():
+    if not settings.S3_BUCKET:
+        return None
+    return boto3.client(
+        "s3",
+        endpoint_url=settings.S3_ENDPOINT or None,
+        aws_access_key_id=settings.S3_ACCESS_KEY,
+        aws_secret_access_key=settings.S3_SECRET_KEY,
+    )
 
 
 class SpaceCreate(BaseModel):
@@ -178,7 +191,11 @@ async def upload_support(
         raise HTTPException(400, "Sélectionnez au moins une classe")
 
     stored_name = f"{uuid.uuid4().hex}{ext}"
-    (UPLOAD_DIR / stored_name).write_bytes(content)
+    s3 = _s3_client()
+    if s3:
+        s3.put_object(Bucket=settings.S3_BUCKET, Key=stored_name, Body=content)
+    else:
+        (UPLOAD_DIR / stored_name).write_bytes(content)
 
     s = SupportCours(
         titre=titre.strip(),
@@ -203,6 +220,14 @@ def download_support(
     s = get_or_404(db, SupportCours, support_id)
     if user.role == "etudiant" and (not user.groupe_id or user.groupe_id not in {g.id for g in s.groupes}):
         raise HTTPException(403, "Accès refusé pour votre classe")
+    s3 = _s3_client()
+    if s3:
+        obj = s3.get_object(Bucket=settings.S3_BUCKET, Key=s.stored_name)
+        return StreamingResponse(
+            obj["Body"],
+            media_type="application/octet-stream",
+            headers={"Content-Disposition": f'attachment; filename="{s.filename}"'},
+        )
     path = UPLOAD_DIR / s.stored_name
     if not path.exists():
         raise HTTPException(404, "Fichier introuvable sur le serveur")
@@ -218,7 +243,11 @@ def delete_support(
     s = get_or_404(db, SupportCours, support_id)
     if user.role == "enseignant" and s.uploaded_by != user.id:
         raise HTTPException(403, "Vous ne pouvez supprimer que vos propres supports")
-    (UPLOAD_DIR / s.stored_name).unlink(missing_ok=True)
+    s3 = _s3_client()
+    if s3:
+        s3.delete_object(Bucket=settings.S3_BUCKET, Key=s.stored_name)
+    else:
+        (UPLOAD_DIR / s.stored_name).unlink(missing_ok=True)
     log_action(db, user, "DELETE_SUPPORT", s.titre)
     db.delete(s)
     db.commit()
