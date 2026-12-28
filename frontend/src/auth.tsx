@@ -12,6 +12,7 @@ interface AuthCtx {
   user: User | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  updateUser: (next: User) => void;
 }
 
 const AuthContext = createContext<AuthCtx>(null!);
@@ -50,10 +51,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
+  const updateUser = (next: User) => {
+    setUser(next);
+  };
+
   if (loading) return null; // wait for auth check before rendering anything
 
   return (
-    <AuthContext.Provider value={{ user, login, logout }}>
+    <AuthContext.Provider value={{ user, login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

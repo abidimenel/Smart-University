@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { Link } from "react-router-dom";
 import { GraduationCap } from "lucide-react";
 import { useAuth } from "./auth";
 
@@ -15,8 +16,8 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login(email, password);
-    } catch {
-      setError("Email ou mot de passe incorrect");
+    } catch (err: any) {
+      setError(err?.response?.data?.detail || "Email ou mot de passe incorrect");
     } finally {
       setLoading(false);
     }
@@ -52,6 +53,14 @@ export default function LoginPage() {
           required
           className="w-full px-3 py-2.5 border border-neutral-300 rounded-md text-sm focus:outline-none focus:border-[#1a237e]"
         />
+        <div className="flex justify-end">
+          <Link
+            to="/forgot-password"
+            className="text-xs text-[#1a237e] hover:underline"
+          >
+            Mot de passe oublié ?
+          </Link>
+        </div>
         <button
           type="submit"
           disabled={loading}

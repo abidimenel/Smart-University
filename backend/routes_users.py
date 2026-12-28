@@ -34,12 +34,18 @@ def list_users(
 def create_user(body: UserCreate, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     if db.query(User).filter(User.email == body.email).first():
         raise HTTPException(409, "Email déjà utilisé")
+    must_change = (
+        body.must_change_password
+        if body.must_change_password is not None
+        else (body.role != "admin")
+    )
     user = User(
         email=body.email,
         hashed_pwd=hash_password(body.password),
         full_name=body.full_name,
         role=body.role,
         groupe_id=body.groupe_id,
+        must_change_password=must_change,
     )
     db.add(user)
     log_action(db, admin, "CREATE_USER", f"{body.email} ({body.role})")
@@ -66,8 +72,14 @@ def update_user(
     if body.email and body.email != user.email:
         if db.query(User).filter(User.email == body.email).first():
             raise HTTPException(409, "Email déjà utilisé")
-    for field, value in body.model_dump(exclude_unset=True).items():
+    updates = body.model_dump(exclude_unset=True)
+    new_password = updates.pop("password", None)
+    for field, value in updates.items():
         setattr(user, field, value)
+    if new_password:
+        user.hashed_pwd = hash_password(new_password)
+        if "must_change_password" not in updates:
+            user.must_change_password = user.role != "admin"
     db.commit()
     db.refresh(user)
     return user

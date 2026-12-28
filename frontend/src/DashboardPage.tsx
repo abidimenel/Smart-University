@@ -23,7 +23,7 @@ interface AdminStats {
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const [myData, setMyData] = useState<{ sessions: any[]; total_hours: number } | null>(null);
+  const [myData, setMyData] = useState<{ sessions: any[]; total_hours: number; has_group?: boolean } | null>(null);
   const [adminStats, setAdminStats] = useState<AdminStats | null>(null);
   const today = JOURS[new Date().getDay()];
   const isStaff = user && (user.role === "admin" || user.role === "responsable");
@@ -121,6 +121,11 @@ export default function DashboardPage() {
 
       {!isStaff && myData && (
         <div className="space-y-4">
+          {user!.role === "etudiant" && myData.has_group === false && (
+            <div className="text-sm text-amber-900 bg-amber-50 border border-amber-200 px-4 py-3 rounded-md">
+              Votre compte étudiant n'est rattaché à aucun groupe. Contactez l'administrateur pour vous assigner un groupe afin de consulter votre emploi du temps.
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="bg-white p-4 rounded-lg border border-neutral-200 shadow-sm">
               <div className="text-xs text-neutral-500">Séances publiées / semaine</div>

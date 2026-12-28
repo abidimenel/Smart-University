@@ -21,6 +21,22 @@ class TokenResponse(BaseModel):
     user: "UserRead"
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=6)
+    new_password: str = Field(min_length=6)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str | None = None
+    email: EmailStr | None = None
+    code: str | None = None
+    new_password: str = Field(min_length=6)
+
+
 # --- Users ---
 
 class UserCreate(BaseModel):
@@ -29,6 +45,7 @@ class UserCreate(BaseModel):
     full_name: str = Field(min_length=2, max_length=150)
     role: Literal["admin", "responsable", "enseignant", "etudiant"] = "etudiant"
     groupe_id: int | None = None
+    must_change_password: bool | None = None
 
 
 class UserRead(BaseModel):
@@ -37,6 +54,7 @@ class UserRead(BaseModel):
     full_name: str
     role: str
     is_active: bool
+    must_change_password: bool = False
     groupe_id: int | None = None
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
@@ -47,6 +65,8 @@ class UserUpdate(BaseModel):
     full_name: str | None = None
     role: Literal["admin", "responsable", "enseignant", "etudiant"] | None = None
     groupe_id: int | None = None
+    password: str | None = Field(default=None, min_length=6)
+    must_change_password: bool | None = None
 
 
 # --- Sprint 2: Academic Structure ---

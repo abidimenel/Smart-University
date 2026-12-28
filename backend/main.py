@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -14,17 +15,19 @@ from routes_users import router as users_router
 from routes_academic import router as academic_router
 from routes_resources import router as resources_router
 from routes_planning import router as planning_router
-from routes_ops import router as ops_router
+from routes_ops import router as ops_router, ws_manager
 from routes_supports import router as supports_router
 from routes_messages import router as messages_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    ws_manager.set_loop(asyncio.get_running_loop())
     # Create tables + ensure new columns/indexes on existing DB + seed admin on startup
     Base.metadata.create_all(bind=engine)
     with Session(engine) as db:
         db.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS groupe_id INTEGER REFERENCES groupes(id) ON DELETE SET NULL"))
+        db.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE"))
         db.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT FALSE"))
         db.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS space_id INTEGER REFERENCES support_spaces(id) ON DELETE CASCADE"))
         db.execute(text("ALTER TABLE support_spaces ADD COLUMN IF NOT EXISTS enseignant_id INTEGER REFERENCES enseignants(id) ON DELETE SET NULL"))

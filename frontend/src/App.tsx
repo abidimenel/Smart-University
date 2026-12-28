@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom
 import { AuthProvider, useAuth } from "./auth";
 import Layout from "./Layout";
 import LoginPage from "./LoginPage";
+import ForgotPasswordPage from "./ForgotPasswordPage";
+import ChangePasswordPage from "./ChangePasswordPage";
 import DashboardPage from "./DashboardPage";
 import UsersPage from "./UsersPage";
 import AcademicPage from "./AcademicPage";
@@ -12,10 +14,12 @@ import AuditPage from "./AuditPage";
 import SupportsPage from "./SupportsPage";
 import MessagesPage from "./MessagesPage";
 
-/** Redirects to /login if not authenticated. Renders <Layout /> (which has <Outlet />) otherwise. */
+/** Redirects to /login if not authenticated, or forces password change if required. */
 function RequireAuth() {
   const { user } = useAuth();
-  return user ? <Layout /> : <Navigate to="/login" />;
+  if (!user) return <Navigate to="/login" />;
+  if (user.must_change_password) return <ChangePasswordPage forced />;
+  return <Layout />;
 }
 
 /** Passes through if user is admin, otherwise redirects home. */
@@ -48,8 +52,11 @@ function AppRoutes() {
         path="/login"
         element={user ? <Navigate to="/" /> : <LoginPage />}
       />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ForgotPasswordPage />} />
       <Route element={<RequireAuth />}>
         <Route index element={<DashboardPage />} />
+        <Route path="change-password" element={<ChangePasswordPage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="supports" element={<SupportsPage />} />
         <Route path="messages" element={<MessagesPage />} />

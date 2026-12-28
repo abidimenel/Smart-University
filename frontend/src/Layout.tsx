@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
+import axios from "axios";
 import {
   Bell,
   BookOpen,
@@ -8,6 +9,7 @@ import {
   ClipboardList,
   FileText,
   GraduationCap,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -87,48 +89,117 @@ export default function Layout() {
   }, []);
 
   useEffect(() => {
-    api.get("/notifications").then((r) => setNotifs(r.data));
-    api.get("/messages/unread").then((r) => {
-      (r.data.sender_ids || []).forEach((id: number) => addUnreadKey(`u-${id}`));
-    });
+    if (!user) return;
+    const syncLists = () => {
+      api.get("/notifications").then((r) => setNotifs(r.data)).catch(() => {});
+      api.get("/messages/unread").then((r) => {
+        (r.data.sender_ids || []).forEach((id: number) => addUnreadKey(`u-${id}`));
+      }).catch(() => {});
+    };
+    syncLists();
 
-    const token = localStorage.getItem("access_token");
-    if (!token) return;
-    const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${proto}//${location.host}/api/ws/notifications?token=${token}`);
-    ws.onmessage = (ev) => {
+    let cancelled = false;
+    let ws: WebSocket | null = null;
+    let reconnectTimer: number | undefined;
+    let pingTimer: number | undefined;
+    let attempt = 0;
+
+    const refreshAccessToken = async (): Promise<string | null> => {
+      const refresh = localStorage.getItem("refresh_token");
+      if (!refresh) return null;
       try {
-        const item = JSON.parse(ev.data);
-        if (item.event === "message") {
-          if (item.sender_id !== user?.id) {
-            const key = item.space_id ? `s-${item.space_id}` : `u-${item.sender_id}`;
-            addUnreadKey(key);
-            showToast(`Message de ${item.sender_name}`, item.content, "/messages");
-          }
-          window.dispatchEvent(new CustomEvent("ws-message", { detail: item }));
-        } else if (item.event === "call") {
-          window.dispatchEvent(new CustomEvent("ws-call", { detail: item }));
-        } else if (item.event === "draw" || item.event === "clear_board") {
-          window.dispatchEvent(new CustomEvent("ws-board", { detail: item }));
-        } else {
-          setNotifs((prev) => [item, ...prev]);
-          showToast(item.titre, item.message);
-        }
+        const { data } = await axios.post("/api/auth/refresh", { refresh_token: refresh });
+        localStorage.setItem("access_token", data.access_token);
+        return data.access_token;
       } catch {
-        // ignore malformed frames
+        return null;
       }
     };
+
+    const connect = async (forceRefresh = false) => {
+      if (cancelled) return;
+      let token = forceRefresh ? await refreshAccessToken() : localStorage.getItem("access_token");
+      if (!token) token = await refreshAccessToken();
+      if (!token || cancelled) return;
+
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      const socket = new WebSocket(`${proto}//${location.host}/api/ws/notifications?token=${token}`);
+      ws = socket;
+
+      socket.onopen = () => {
+        if (cancelled) {
+          socket.close();
+          return;
+        }
+        attempt = 0;
+        pingTimer = window.setInterval(() => {
+          if (socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ event: "ping" }));
+          }
+        }, 25000);
+      };
+
+      socket.onmessage = (ev) => {
+        try {
+          const item = JSON.parse(ev.data);
+          if (item.event === "pong") return;
+          if (item.event === "message") {
+            if (item.sender_id !== user.id) {
+              const key = item.space_id ? `s-${item.space_id}` : `u-${item.sender_id}`;
+              addUnreadKey(key);
+              showToast(`Message de ${item.sender_name}`, item.content, "/messages");
+            }
+            window.dispatchEvent(new CustomEvent("ws-message", { detail: item }));
+          } else if (item.event === "call") {
+            window.dispatchEvent(new CustomEvent("ws-call", { detail: item }));
+          } else if (item.event === "draw" || item.event === "clear_board") {
+            window.dispatchEvent(new CustomEvent("ws-board", { detail: item }));
+          } else {
+            setNotifs((prev) =>
+              item.id && prev.some((n) => n.id === item.id) ? prev : [item, ...prev]
+            );
+            showToast(item.titre, item.message);
+          }
+        } catch {
+          // ignore malformed frames
+        }
+      };
+
+      socket.onclose = (ev) => {
+        if (pingTimer !== undefined) {
+          clearInterval(pingTimer);
+          pingTimer = undefined;
+        }
+        if (cancelled) return;
+        const delay = Math.min(1000 * 2 ** attempt, 15000);
+        attempt += 1;
+        const shouldRefresh = ev.code === 1008 || ev.code === 1006;
+        reconnectTimer = window.setTimeout(() => {
+          syncLists();
+          void connect(shouldRefresh);
+        }, delay);
+      };
+    };
+
+    void connect();
+
     const onSend = (ev: Event) => {
-      if (ws.readyState === WebSocket.OPEN) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify((ev as CustomEvent).detail));
       }
     };
     window.addEventListener("ws-send", onSend);
+
     return () => {
+      cancelled = true;
       window.removeEventListener("ws-send", onSend);
-      ws.close();
+      if (reconnectTimer !== undefined) clearTimeout(reconnectTimer);
+      if (pingTimer !== undefined) clearInterval(pingTimer);
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.close();
+      }
     };
-  }, []);
+  }, [user?.id]);
 
   const unread = notifs.filter((n) => !n.is_read).length;
 
@@ -238,6 +309,15 @@ export default function Layout() {
                 </div>
               </div>
             )}
+
+            <Link
+              to="/change-password"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100"
+              title="Changer mon mot de passe"
+            >
+              <KeyRound className="w-4 h-4" />
+              <span className="hidden sm:inline">Mot de passe</span>
+            </Link>
 
             <button
               onClick={logout}

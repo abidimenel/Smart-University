@@ -65,6 +65,7 @@ export default function CalendarPage() {
   const canEdit = user && ["admin", "responsable"].includes(user.role);
 
   const [seances, setSeances] = useState<SeanceItem[]>([]);
+  const [hasGroup, setHasGroup] = useState(true);
   const [slots, setSlots] = useState(DEFAULT_SLOTS);
   const [filterType, setFilterType] = useState<"" | "groupe" | "enseignant" | "salle" | "matiere" | "departement">("");
   const [filterId, setFilterId] = useState("");
@@ -133,7 +134,10 @@ export default function CalendarPage() {
 
   const loadCalendar = () => {
     if (!canEdit) {
-      api.get("/planning/my-timetable").then((r) => setSeances(r.data.sessions));
+      api.get("/planning/my-timetable").then((r) => {
+        setSeances(r.data.sessions);
+        setHasGroup(r.data.has_group ?? true);
+      });
       return;
     }
     const params: Record<string, string> = {};
@@ -314,6 +318,13 @@ export default function CalendarPage() {
               ? options.departements
               : [];
 
+  const displayedSlots = Array.from(
+    new Map(
+      [...slots, ...seances.map((s) => ({ heure_debut: s.heure_debut, heure_fin: s.heure_fin }))]
+        .map((sl) => [sl.heure_debut, sl])
+    ).values()
+  ).sort((a, b) => a.heure_debut.localeCompare(b.heure_debut));
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap justify-between items-center gap-3">
@@ -437,6 +448,21 @@ export default function CalendarPage() {
         </div>
       </div>
 
+      {user?.role === "etudiant" && !hasGroup && (
+        <div className="flex items-center gap-2 text-sm text-amber-900 bg-amber-50 border border-amber-200 px-4 py-3 rounded-md">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+          <span>
+            Votre compte n'est rattaché à aucun groupe. Demandez à l'administrateur de vous assigner un groupe dans la gestion des comptes pour voir votre emploi du temps.
+          </span>
+        </div>
+      )}
+
+      {user?.role === "etudiant" && hasGroup && seances.length === 0 && (
+        <div className="text-sm text-neutral-700 bg-indigo-50 border border-indigo-200 px-4 py-3 rounded-md">
+          Aucune séance publiée pour votre groupe pour le moment. (Les séances en brouillon ou validées ne sont visibles qu'après publication par l'administration.)
+        </div>
+      )}
+
       {bannerError && (
         <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-4 py-3 rounded-md space-y-2">
           <div className="flex justify-between items-center">
@@ -478,7 +504,7 @@ export default function CalendarPage() {
             </tr>
           </thead>
           <tbody>
-            {slots.map((slot, idx) => (
+            {displayedSlots.map((slot, idx) => (
               <tr key={idx} className="even:bg-[#f8f9ff]">
                 <td className="px-3 py-4 font-medium text-center border border-neutral-200 text-xs text-neutral-700">
                   {slot.heure_debut} – {slot.heure_fin}

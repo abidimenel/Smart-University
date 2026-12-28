@@ -88,8 +88,12 @@ def get_my_timetable(db: Session = Depends(get_db), user: User = Depends(get_cur
     q = db.query(Seance).filter(Seance.statut == "publie")
     if user.role == "etudiant":
         if not user.groupe_id:
-            return {"sessions": [], "total_hours": 0.0}
-        q = q.filter(Seance.groupe_id == user.groupe_id)
+            return {"sessions": [], "total_hours": 0.0, "has_group": False}
+        grp = db.get(Groupe, user.groupe_id)
+        if not grp:
+            return {"sessions": [], "total_hours": 0.0, "has_group": False}
+        group_ids = [grp.id] + ([grp.parent_id] if grp.parent_id else [])
+        q = q.filter(Seance.groupe_id.in_(group_ids))
     elif user.role == "enseignant":
         ens = (
             db.query(Enseignant)
@@ -97,7 +101,7 @@ def get_my_timetable(db: Session = Depends(get_db), user: User = Depends(get_cur
             .first()
         )
         if not ens:
-            return {"sessions": [], "total_hours": 0.0}
+            return {"sessions": [], "total_hours": 0.0, "has_group": True}
         q = q.filter(Seance.enseignant_id == ens.id)
 
     sessions = q.order_by(Seance.jour, Seance.heure_debut).all()
@@ -110,6 +114,7 @@ def get_my_timetable(db: Session = Depends(get_db), user: User = Depends(get_cur
     return {
         "sessions": [SeanceCalendarRead.from_orm_enriched(s) for s in sessions],
         "total_hours": round(total_mins / 60, 2),
+        "has_group": True,
     }
 
 
@@ -283,7 +288,9 @@ def _recipients_for_seances(db: Session, seances: list[Seance]) -> set[int]:
     ens_ids = {s.enseignant_id for s in seances}
     user_ids: set[int] = set()
     if groupe_ids:
-        for (uid,) in db.query(User.id).filter(User.groupe_id.in_(groupe_ids)).all():
+        child_gids = [gid for (gid,) in db.query(Groupe.id).filter(Groupe.parent_id.in_(groupe_ids)).all()]
+        all_gids = groupe_ids | set(child_gids)
+        for (uid,) in db.query(User.id).filter(User.groupe_id.in_(all_gids)).all():
             user_ids.add(uid)
     if ens_ids:
         for ens in db.query(Enseignant).filter(Enseignant.id.in_(ens_ids)).all():
