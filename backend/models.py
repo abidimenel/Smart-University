@@ -20,7 +20,7 @@ class User(Base):
     email = Column(String, unique=True, nullable=False, index=True)
     hashed_pwd = Column(String, nullable=False)
     full_name = Column(String, nullable=False)
-    role = Column(String, nullable=False, default="etudiant")  # admin | responsable | enseignant | etudiant
+    role = Column(String, nullable=False, default="etudiant")  # admin | enseignant | etudiant
     is_active = Column(Boolean, nullable=False, default=True)
     must_change_password = Column(Boolean, nullable=False, default=False)
     groupe_id = Column(Integer, ForeignKey("groupes.id", ondelete="SET NULL"), nullable=True)

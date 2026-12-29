@@ -27,7 +27,7 @@ def list_contacts(db: Session = Depends(get_db), user: User = Depends(get_curren
     if user.role == "etudiant":
         users = (
             db.query(User)
-            .filter(User.is_active.is_(True), User.role.in_(["enseignant", "admin", "responsable"]))
+            .filter(User.is_active.is_(True), User.role.in_(["enseignant", "admin"]))
             .order_by(User.full_name)
             .all()
         )

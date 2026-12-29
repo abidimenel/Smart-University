@@ -4,14 +4,19 @@ from sqlalchemy.orm import Session
 from auth import get_current_user, require_staff
 from database import commit_or_409, get_db, get_or_404, register_crud
 from models import (
+    BesoinCours,
     CreneauHoraire,
     Departement,
+    Enseignant,
     Filiere,
     Groupe,
     Matiere,
     Niveau,
     PeriodeAcademique,
+    Seance,
     Semestre,
+    SupportSpace,
+    User,
 )
 from schemas import (
     CreneauIn,
@@ -90,3 +95,33 @@ def delete_matiere(item_id: int, db: Session = Depends(get_db), _=Depends(requir
     m = get_or_404(db, Matiere, item_id)
     db.delete(m)
     db.commit()
+
+
+@router.get("/groupes/{groupe_id}/students")
+def list_group_details(groupe_id: int, db: Session = Depends(get_db), _=Depends(require_staff)):
+    get_or_404(db, Groupe, groupe_id)
+    students = (
+        db.query(User)
+        .filter(User.role == "etudiant", User.groupe_id == groupe_id)
+        .order_by(User.full_name)
+        .all()
+    )
+
+    # Collect teachers assigned to this class via BesoinCours, Seance, or SupportSpace
+    pairs: dict[tuple[int, int], tuple[Enseignant, Matiere]] = {}
+    for model in (BesoinCours, Seance, SupportSpace):
+        for row in db.query(model).filter(model.groupe_id == groupe_id).all():
+            if row.enseignant_id and row.matiere_id:
+                ens = db.get(Enseignant, row.enseignant_id)
+                mat = db.get(Matiere, row.matiere_id)
+                if ens and mat:
+                    pairs[(ens.id, mat.id)] = (ens, mat)
+
+    teachers = [
+        {"id": ens.id, "full_name": f"{ens.prenom} {ens.nom}", "matiere": mat.nom}
+        for ens, mat in sorted(pairs.values(), key=lambda x: (x[0].nom, x[1].nom))
+    ]
+    return {
+        "students": [{"id": u.id, "full_name": u.full_name, "email": u.email} for u in students],
+        "teachers": teachers,
+    }

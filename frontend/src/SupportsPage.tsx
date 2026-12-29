@@ -37,7 +37,7 @@ interface SupportItem {
 export default function SupportsPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const canEdit = user && ["admin", "responsable", "enseignant"].includes(user.role);
+  const canEdit = user && ["admin", "enseignant"].includes(user.role);
 
   const [spaces, setSpaces] = useState<SpaceItem[]>([]);
   const [activeSpace, setActiveSpace] = useState<SpaceItem | null>(null);

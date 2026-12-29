@@ -62,7 +62,7 @@ function parseError(err: any, fallback: string, retrySeance?: SeanceItem): Confl
 
 export default function CalendarPage() {
   const { user } = useAuth();
-  const canEdit = user && ["admin", "responsable"].includes(user.role);
+  const canEdit = user?.role === "admin";
 
   const [seances, setSeances] = useState<SeanceItem[]>([]);
   const [hasGroup, setHasGroup] = useState(true);

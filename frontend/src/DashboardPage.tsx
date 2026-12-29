@@ -26,7 +26,7 @@ export default function DashboardPage() {
   const [myData, setMyData] = useState<{ sessions: any[]; total_hours: number; has_group?: boolean } | null>(null);
   const [adminStats, setAdminStats] = useState<AdminStats | null>(null);
   const today = JOURS[new Date().getDay()];
-  const isStaff = user && (user.role === "admin" || user.role === "responsable");
+  const isStaff = user?.role === "admin";
 
   useEffect(() => {
     if (!user) return;

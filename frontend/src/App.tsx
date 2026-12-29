@@ -28,16 +28,16 @@ function RequireAdmin() {
   return user?.role === "admin" ? <Outlet /> : <Navigate to="/" />;
 }
 
-/** Passes through if user is admin or responsable, otherwise redirects home. */
+/** Passes through if user is admin, otherwise redirects home. */
 function RequireStaff() {
   const { user } = useAuth();
-  return user && ["admin", "responsable"].includes(user.role) ? <Outlet /> : <Navigate to="/" />;
+  return user && user.role === "admin" ? <Outlet /> : <Navigate to="/" />;
 }
 
-/** Passes through if user is admin, responsable, or enseignant. */
+/** Passes through if user is admin or enseignant. */
 function RequireTeacherOrStaff() {
   const { user } = useAuth();
-  return user && ["admin", "responsable", "enseignant"].includes(user.role) ? (
+  return user && ["admin", "enseignant"].includes(user.role) ? (
     <Outlet />
   ) : (
     <Navigate to="/" />

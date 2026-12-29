@@ -55,7 +55,7 @@ def get_calendar(
     user: User = Depends(get_current_user),
 ):
     q = db.query(Seance)
-    if user.role not in ("admin", "responsable"):
+    if user.role != "admin":
         q = q.filter(Seance.statut == "publie")
     elif statut:
         q = q.filter(Seance.statut == statut)

@@ -54,7 +54,7 @@ def _teacher_for_user(db: Session, user: User) -> Enseignant | None:
 
 
 def _owns_space(db: Session, user: User, sp: SupportSpace) -> bool:
-    if user.role in ("admin", "responsable"):
+    if user.role == "admin":
         return True
     ens = _teacher_for_user(db, user)
     return sp.created_by == user.id or (ens is not None and sp.enseignant_id == ens.id)

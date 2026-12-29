@@ -2,7 +2,7 @@ export interface User {
   id: number;
   email: string;
   full_name: string;
-  role: "admin" | "responsable" | "enseignant" | "etudiant";
+  role: "admin" | "enseignant" | "etudiant";
   is_active: boolean;
   must_change_password?: boolean;
   groupe_id: number | null;

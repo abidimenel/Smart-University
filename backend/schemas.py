@@ -43,7 +43,7 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(min_length=6)
     full_name: str = Field(min_length=2, max_length=150)
-    role: Literal["admin", "responsable", "enseignant", "etudiant"] = "etudiant"
+    role: Literal["admin", "enseignant", "etudiant"] = "etudiant"
     groupe_id: int | None = None
     must_change_password: bool | None = None
 
@@ -63,7 +63,7 @@ class UserRead(BaseModel):
 class UserUpdate(BaseModel):
     email: EmailStr | None = None
     full_name: str | None = None
-    role: Literal["admin", "responsable", "enseignant", "etudiant"] | None = None
+    role: Literal["admin", "enseignant", "etudiant"] | None = None
     groupe_id: int | None = None
     password: str | None = Field(default=None, min_length=6)
     must_change_password: bool | None = None

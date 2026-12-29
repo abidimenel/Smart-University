@@ -30,13 +30,13 @@ interface Notif {
 }
 
 const NAV_LINKS = [
-  { to: "/", label: "Accueil", icon: LayoutDashboard, roles: ["admin", "responsable", "enseignant", "etudiant"] },
-  { to: "/calendar", label: "Emploi du temps", icon: Calendar, roles: ["admin", "responsable", "enseignant", "etudiant"] },
-  { to: "/supports", label: "Supports", icon: BookOpen, roles: ["admin", "responsable", "enseignant", "etudiant"] },
-  { to: "/messages", label: "Messages", icon: MessageSquare, roles: ["admin", "responsable", "enseignant", "etudiant"] },
-  { to: "/academic", label: "Structure", icon: Building2, roles: ["admin", "responsable"] },
-  { to: "/resources", label: "Ressources", icon: School, roles: ["admin", "responsable", "enseignant"] },
-  { to: "/needs", label: "Besoins", icon: ClipboardList, roles: ["admin", "responsable"] },
+  { to: "/", label: "Accueil", icon: LayoutDashboard, roles: ["admin", "enseignant", "etudiant"] },
+  { to: "/calendar", label: "Emploi du temps", icon: Calendar, roles: ["admin", "enseignant", "etudiant"] },
+  { to: "/supports", label: "Supports", icon: BookOpen, roles: ["admin", "enseignant", "etudiant"] },
+  { to: "/messages", label: "Messages", icon: MessageSquare, roles: ["admin", "enseignant", "etudiant"] },
+  { to: "/academic", label: "Structure", icon: Building2, roles: ["admin"] },
+  { to: "/resources", label: "Ressources", icon: School, roles: ["admin", "enseignant"] },
+  { to: "/needs", label: "Besoins", icon: ClipboardList, roles: ["admin"] },
   { to: "/users", label: "Comptes", icon: Users, roles: ["admin"] },
   { to: "/audit", label: "Audit", icon: FileText, roles: ["admin"] },
 ];

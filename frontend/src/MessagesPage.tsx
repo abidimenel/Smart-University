@@ -46,7 +46,7 @@ type Target =
 export default function MessagesPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const canHostCall = user && ["admin", "responsable", "enseignant"].includes(user.role);
+  const canHostCall = user && ["admin", "enseignant"].includes(user.role);
 
   const [users, setUsers] = useState<ContactUser[]>([]);
   const [spaces, setSpaces] = useState<ContactSpace[]>([]);

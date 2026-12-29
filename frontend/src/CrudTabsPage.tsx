@@ -26,6 +26,7 @@ interface CrudTabsPageProps {
   extraRefs?: Record<string, string>; // key -> full API path (e.g. { matieres: "/academic/matieres" })
   initialTab?: string;
   canEditTab?: (tabKey: string) => boolean;
+  onRowClick?: (tabKey: string, row: any) => void;
 }
 
 export default function CrudTabsPage({
@@ -35,6 +36,7 @@ export default function CrudTabsPage({
   extraRefs = {},
   initialTab,
   canEditTab = () => true,
+  onRowClick,
 }: CrudTabsPageProps) {
   const [activeTab, setActiveTab] = useState(initialTab || tabs[0].key);
   const [data, setData] = useState<Record<string, any[]>>({});
@@ -197,7 +199,11 @@ export default function CrudTabsPage({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className="even:bg-[#f8f9ff] hover:bg-[#e8eaf6]">
+              <tr
+                key={row.id}
+                onClick={() => onRowClick?.(activeTab, row)}
+                className={`even:bg-[#f8f9ff] hover:bg-[#e8eaf6] ${onRowClick ? "cursor-pointer" : ""}`}
+              >
                 <td className="px-4 py-2.5 border border-neutral-200">{row.id}</td>
                 {tab.fields.map((f) => (
                   <td key={f.name} className="px-4 py-2.5 border border-neutral-200">
@@ -206,10 +212,24 @@ export default function CrudTabsPage({
                 ))}
                 {canEdit && (
                   <td className="px-4 py-2.5 border border-neutral-200 space-x-1 whitespace-nowrap">
-                    <button onClick={() => openEdit(row)} title="Modifier" className="p-1.5 rounded hover:bg-neutral-200 text-neutral-700 cursor-pointer">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEdit(row);
+                      }}
+                      title="Modifier"
+                      className="p-1.5 rounded hover:bg-neutral-200 text-neutral-700 cursor-pointer"
+                    >
                       <Pencil className="w-4 h-4" />
                     </button>
-                    <button onClick={() => remove(row)} title="Supprimer" className="p-1.5 rounded hover:bg-red-100 text-red-600 cursor-pointer">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        remove(row);
+                      }}
+                      title="Supprimer"
+                      className="p-1.5 rounded hover:bg-red-100 text-red-600 cursor-pointer"
+                    >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </td>

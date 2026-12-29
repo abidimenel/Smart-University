@@ -3,7 +3,7 @@ import { Lock, Pencil, Trash2, Unlock } from "lucide-react";
 import api from "./api";
 import type { Groupe, User } from "./types";
 
-const ROLES = ["admin", "responsable", "enseignant", "etudiant"] as const;
+const ROLES = ["admin", "enseignant", "etudiant"] as const;
 
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
